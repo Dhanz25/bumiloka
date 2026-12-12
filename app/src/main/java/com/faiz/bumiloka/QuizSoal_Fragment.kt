@@ -6,11 +6,12 @@ import android.util.Base64
 import android.util.Log
 import android.view.View
 import android.widget.*
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import com.bumptech.glide.Glide
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.firebase.database.FirebaseDatabase
-import com.faiz.bumiloka.model.SoalKuis
 
 class QuizSoalFragment : Fragment(R.layout.fragment_quiz_soal_) {
 
@@ -19,6 +20,7 @@ class QuizSoalFragment : Fragment(R.layout.fragment_quiz_soal_) {
     private var sudahPilih = false
     private var selectedAnswer = -1
     private var kuisId: String? = null
+    private var kuisJudul: String = ""
     private var poinReward: Int = 20 // Default poin
 
     private lateinit var tvQuestion: TextView
@@ -27,7 +29,7 @@ class QuizSoalFragment : Fragment(R.layout.fragment_quiz_soal_) {
     private lateinit var options: List<TextView>
     private lateinit var btnNext: Button
     private lateinit var progressBar: ProgressBar
-    
+
     private var questions: List<Question> = listOf()
 
     companion object {
@@ -44,9 +46,20 @@ class QuizSoalFragment : Fragment(R.layout.fragment_quiz_soal_) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        // ✅ Perbaikan: Tangani status bar agar tidak menutupi toolbar
+        val appBar = view.findViewById<View>(R.id.toolbar)?.parent as? View
+        appBar?.let {
+            ViewCompat.setOnApplyWindowInsetsListener(it) { v, insets ->
+                val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+                v.setPadding(0, systemBars.top, 0, 0)
+                insets
+            }
+        }
+
         activity?.findViewById<View>(R.id.bottom_navigation)?.visibility = View.GONE
 
         kuisId = arguments?.getString("KUIS_ID")
+        kuisJudul = arguments?.getString("KUIS_JUDUL") ?: ""
         val level = arguments?.getInt("LEVEL") ?: 1
 
         val toolbar = view.findViewById<MaterialToolbar>(R.id.toolbar)
@@ -93,17 +106,20 @@ class QuizSoalFragment : Fragment(R.layout.fragment_quiz_soal_) {
         progressBar.visibility = View.VISIBLE
         // Ambil seluruh data kuis untuk mendapatkan poinReward
         val db = FirebaseDatabase.getInstance().getReference("kuis").child(id)
-        
+
         db.get().addOnSuccessListener { snapshot ->
             if (!isAdded) return@addOnSuccessListener
             progressBar.visibility = View.GONE
-            
-            // Ambil poinReward dari Firebase (Kuis metadata)
+
+            // Ambil poinReward dan judul dari Firebase (Kuis metadata)
             poinReward = snapshot.child("poinReward").getValue(Int::class.java) ?: 20
-            
+            if (kuisJudul.isEmpty()) {
+                kuisJudul = snapshot.child("judul").getValue(String::class.java) ?: ""
+            }
+
             val soalSnapshot = snapshot.child("soal")
             val listSoal = mutableListOf<Question>()
-            
+
             soalSnapshot.children.forEach { child ->
                 try {
                     val map = child.value as? Map<*, *> ?: return@forEach
@@ -123,10 +139,10 @@ class QuizSoalFragment : Fragment(R.layout.fragment_quiz_soal_) {
                         "D" -> oD
                         else -> oA
                     }
-                    
+
                     val opsiShuffled = opsiOriginal.shuffled()
                     val correctIndex = opsiShuffled.indexOf(correctText)
-                    
+
                     listSoal.add(Question(pert, opsiShuffled, correctIndex, img))
                 } catch (e: Exception) { Log.e("QuizSoal", "Error parsing soal: ${e.message}") }
             }
@@ -148,15 +164,15 @@ class QuizSoalFragment : Fragment(R.layout.fragment_quiz_soal_) {
 
     private fun loadQuestion() {
         if (!isAdded || questions.isEmpty()) return
-        
+
         val q = questions[currentQuestion]
         tvNumber.text = "Soal ${currentQuestion + 1}/${questions.size}"
         tvQuestion.text = q.question
-        
+
         if (!q.imageUrl.isNullOrEmpty()) {
             ivQuestionImage.visibility = View.VISIBLE
             if (q.imageUrl.length > 100 || q.imageUrl.startsWith("http")) {
-                val source = if (q.imageUrl.length > 100 && !q.imageUrl.startsWith("http")) 
+                val source = if (q.imageUrl.length > 100 && !q.imageUrl.startsWith("http"))
                     Base64.decode(q.imageUrl, Base64.DEFAULT) else q.imageUrl
                 Glide.with(this).load(source).placeholder(R.drawable.img_lingkungan).into(ivQuestionImage)
             } else {
@@ -187,16 +203,19 @@ class QuizSoalFragment : Fragment(R.layout.fragment_quiz_soal_) {
     private fun pindahKeHasil(level: Int) {
         if (!isAdded) return
         val totalSoal = questions.size
-        val finalScore = if (totalSoal > 0) (skor.toDouble() / (totalSoal * 10) * 100).toInt() else 0
-        
+        // Asumsi: skor tiap soal yang dijawab benar saat ini disimpan dengan tambahan 10 poin di logika lain (misalnya `skor += 10`)
+        val benar = skor / 10
+        val finalScore = if (totalSoal > 0) (benar.toDouble() / totalSoal * 100).toInt() else 0
+
         val bundle = Bundle().apply {
-            putInt("BENAR", skor / 10)
-            putInt("SALAH", totalSoal - (skor / 10))
+            putInt("BENAR", benar)
+            putInt("SALAH", totalSoal - benar)
             putInt("SKOR", finalScore)
             putString("KUIS_ID", kuisId)
+            putString("KUIS_JUDUL", kuisJudul)
             putInt("LEVEL", level)
             putInt("POIN_REWARD", poinReward) // Kirim poinReward ke fragment hasil
-            
+
             arguments?.let { args ->
                 putString("challenge_id", args.getString("challenge_id"))
                 putString("badge_id", args.getString("badge_id"))

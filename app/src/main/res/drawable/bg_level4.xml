@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Base Gradient Deep Purple -->
+    <item>
+        <shape>
+            <gradient
+                android:startColor="#AB47BC"
+                android:centerColor="#8E24AA"
+                android:endColor="#6A1B9A"
+                android:angle="135" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <!-- Pattern Bolt -->
+    <item android:right="-20dp" android:bottom="-20dp"
+        android:width="150dp" android:height="150dp"
+        android:drawable="@drawable/ic_bolt"
+        android:alpha="0.15">
+    </item>
+</layer-list>

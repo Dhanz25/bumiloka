@@ -2,18 +2,18 @@ package com.faiz.bumiloka
 
 import android.content.Context
 import android.os.Bundle
-import android.util.Base64
-import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import android.widget.*
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import com.bumptech.glide.Glide
 import com.faiz.bumiloka.model.Kuis
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.*
+import android.util.Base64
 
 class QuizUtamaFragment : Fragment(R.layout.fragment_quiz_utama_) {
 
@@ -24,7 +24,7 @@ class QuizUtamaFragment : Fragment(R.layout.fragment_quiz_utama_) {
     private lateinit var tabAll: TextView
     private lateinit var tabSelesai: TextView
     private lateinit var tabBelum: TextView
-    
+
     private var userLevel = 1
     private val db = FirebaseDatabase.getInstance().getReference("kuis")
     private var currentFilter = "ALL"
@@ -42,6 +42,14 @@ class QuizUtamaFragment : Fragment(R.layout.fragment_quiz_utama_) {
         super.onViewCreated(view, savedInstanceState)
         activity?.findViewById<View>(R.id.bottom_navigation)?.visibility = View.GONE
 
+        // ✅ Perbaikan: Tangani status bar agar tidak menutupi toolbar
+        val appBar = view.findViewById<View>(R.id.appBar)
+        ViewCompat.setOnApplyWindowInsetsListener(appBar) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(0, systemBars.top, 0, 0)
+            insets
+        }
+
         forcedLevel = arguments?.getInt("FORCED_LEVEL", -1) ?: -1
 
         val toolbar = view.findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar)
@@ -49,7 +57,7 @@ class QuizUtamaFragment : Fragment(R.layout.fragment_quiz_utama_) {
         containerKuis = view.findViewById(R.id.containerKuis)
         progressBar = view.findViewById(R.id.progressBarKuis)
         tvEmpty = view.findViewById(R.id.tvEmptyKuis)
-        
+
         tabAll = view.findViewById(R.id.tab_all)
         tabSelesai = view.findViewById(R.id.tab_selesai)
         tabBelum = view.findViewById(R.id.tab_belum)
@@ -68,19 +76,19 @@ class QuizUtamaFragment : Fragment(R.layout.fragment_quiz_utama_) {
             loadKuisFromFirebase(currentFilter)
         }
 
-        tabAll.setOnClickListener { 
+        tabAll.setOnClickListener {
             updateTabUI("ALL")
-            loadKuisFromFirebase("ALL") 
+            loadKuisFromFirebase("ALL")
         }
-        tabSelesai.setOnClickListener { 
+        tabSelesai.setOnClickListener {
             updateTabUI("SELESAI")
-            loadKuisFromFirebase("SELESAI") 
+            loadKuisFromFirebase("SELESAI")
         }
-        tabBelum.setOnClickListener { 
+        tabBelum.setOnClickListener {
             updateTabUI("BELUM")
-            loadKuisFromFirebase("BELUM") 
+            loadKuisFromFirebase("BELUM")
         }
-        
+
         updateTabUI("ALL")
     }
 
@@ -88,13 +96,13 @@ class QuizUtamaFragment : Fragment(R.layout.fragment_quiz_utama_) {
         currentFilter = filter
         val activeBg = R.drawable.bg_tab_active_new
         val inactiveBg = 0 // Transparent
-        
+
         tabAll.setBackgroundResource(if (filter == "ALL") activeBg else inactiveBg)
         tabAll.setTextColor(if (filter == "ALL") ContextCompat.getColor(requireContext(), R.color.white) else ContextCompat.getColor(requireContext(), R.color.black))
-        
+
         tabSelesai.setBackgroundResource(if (filter == "SELESAI") activeBg else inactiveBg)
         tabSelesai.setTextColor(if (filter == "SELESAI") ContextCompat.getColor(requireContext(), R.color.white) else ContextCompat.getColor(requireContext(), R.color.black))
-        
+
         tabBelum.setBackgroundResource(if (filter == "BELUM") activeBg else inactiveBg)
         tabBelum.setTextColor(if (filter == "BELUM") ContextCompat.getColor(requireContext(), R.color.white) else ContextCompat.getColor(requireContext(), R.color.black))
     }
@@ -131,10 +139,27 @@ class QuizUtamaFragment : Fragment(R.layout.fragment_quiz_utama_) {
         containerKuis.removeAllViews()
         val userId = FirebaseAuth.getInstance().currentUser?.uid ?: "guest"
         val pref = requireActivity().getSharedPreferences("KUIS_${userId}_LEVEL_$userLevel", Context.MODE_PRIVATE)
-        
+        val globalPref = requireActivity().getSharedPreferences("KUIS_$userId", Context.MODE_PRIVATE)
+
         val filteredList = when (filter) {
-            "SELESAI" -> list.filter { pref.getBoolean("kuis_${it.id}_selesai", false) || pref.getBoolean("kuis_${it.id.replace("kuis_","")}_selesai", false) }
-            "BELUM" -> list.filter { !pref.getBoolean("kuis_${it.id}_selesai", false) && !pref.getBoolean("kuis_${it.id.replace("kuis_","")}_selesai", false) }
+            "SELESAI" -> list.filter {
+                val cleanId = it.id.replace("kuis_", "").trim()
+                pref.getBoolean("kuis_${it.id}_selesai", false) ||
+                        pref.getBoolean("kuis_${cleanId}_selesai", false) ||
+                        globalPref.getBoolean("kuis_${it.id}_selesai", false) ||
+                        globalPref.getBoolean("kuis_${cleanId}_selesai", false) ||
+                        pref.getInt("kuis_${it.id}_skor", 0) > 0 ||
+                        pref.getInt("kuis_${cleanId}_skor", 0) > 0
+            }
+            "BELUM" -> list.filter {
+                val cleanId = it.id.replace("kuis_", "").trim()
+                !pref.getBoolean("kuis_${it.id}_selesai", false) &&
+                        !pref.getBoolean("kuis_${cleanId}_selesai", false) &&
+                        !globalPref.getBoolean("kuis_${it.id}_selesai", false) &&
+                        !globalPref.getBoolean("kuis_${cleanId}_selesai", false) &&
+                        pref.getInt("kuis_${it.id}_skor", 0) == 0 &&
+                        pref.getInt("kuis_${cleanId}_skor", 0) == 0
+            }
             else -> list
         }
 
@@ -143,8 +168,18 @@ class QuizUtamaFragment : Fragment(R.layout.fragment_quiz_utama_) {
 
         for (kuis in filteredList) {
             val cardView = LayoutInflater.from(requireContext()).inflate(R.layout.item_kuis_user_dynamic, containerKuis, false)
-            val isSelesai = pref.getBoolean("kuis_${kuis.id}_selesai", false) || pref.getBoolean("kuis_${kuis.id.replace("kuis_","")}_selesai", false)
-            val skor = pref.getInt("kuis_${kuis.id}_skor", 0).let { if (it == 0) pref.getInt("kuis_${kuis.id.replace("kuis_","")}_skor", 0) else it }
+            val cleanId = kuis.id.replace("kuis_", "").trim()
+            val isSelesai = pref.getBoolean("kuis_${kuis.id}_selesai", false) ||
+                    pref.getBoolean("kuis_${cleanId}_selesai", false) ||
+                    globalPref.getBoolean("kuis_${kuis.id}_selesai", false) ||
+                    globalPref.getBoolean("kuis_${cleanId}_selesai", false) ||
+                    pref.getInt("kuis_${kuis.id}_skor", 0) > 0 ||
+                    pref.getInt("kuis_${cleanId}_skor", 0) > 0
+
+            var skor = pref.getInt("kuis_${kuis.id}_skor", 0)
+            if (skor == 0) skor = pref.getInt("kuis_${cleanId}_skor", 0)
+            if (skor == 0) skor = globalPref.getInt("kuis_${kuis.id}_skor", 0)
+            if (skor == 0) skor = globalPref.getInt("kuis_${cleanId}_skor", 0)
 
             val title = cardView.findViewById<TextView>(R.id.tvTitle)
             val status = cardView.findViewById<TextView>(R.id.tvStatus)
@@ -153,7 +188,7 @@ class QuizUtamaFragment : Fragment(R.layout.fragment_quiz_utama_) {
             val btnTips = cardView.findViewById<Button>(R.id.btnTips)
 
             title.text = kuis.judul
-            
+
             // --- LOAD GAMBAR: Prioritaskan Input Admin (imageUrl) ---
             if (kuis.imageUrl.isNotEmpty() && kuis.imageUrl != "img_lingkungan") {
                 if (kuis.imageUrl.length > 100) {
@@ -186,20 +221,33 @@ class QuizUtamaFragment : Fragment(R.layout.fragment_quiz_utama_) {
                 btnAction.text = "Hasil ✓"
                 btnAction.setOnClickListener {
                     val fragment = QuizMenang1Fragment()
-                    fragment.arguments = Bundle().apply { 
-                        putString("KUIS_ID", kuis.id); putInt("SKOR", skor); putInt("LEVEL", userLevel)
+                    fragment.arguments = Bundle().apply {
+                        putString("KUIS_ID", kuis.id)
+                        putString("KUIS_JUDUL", kuis.judul)
+                        putInt("SKOR", skor)
+                        putInt("LEVEL", userLevel)
+                        
+                        // ✅ Hitung nilai benar dan salah berdasarkan skor untuk ditampilkan di halaman hasil kuis
+                        // Asumsi 5 soal per kuis. Setiap soal bernilai 20 poin (5 x 20 = 100 skor maksimal).
+                        val totalSoal = 5
+                        val benar = skor / (100 / totalSoal)
+                        val salah = totalSoal - benar
+                        putInt("BENAR", benar)
+                        putInt("SALAH", salah)
+                        
+                        putBoolean("IS_VIEW_ONLY", true)
                     }
                     parentFragmentManager.beginTransaction().replace(R.id.fragment_container, fragment).addToBackStack(null).commit()
                 }
-                if (skor >= 75) {
+                val isTipsUnlocked = TantanganStatusHelper.isLevelTipsUnlocked(requireContext(), userLevel)
+                if (isTipsUnlocked) {
                     btnTips.visibility = View.VISIBLE
                     btnTips.setOnClickListener {
-                        val fragmentTips = when(userLevel) {
-                            1 -> TipsPeduliFragment(); 2 -> TipsSampahFragment()
-                            3 -> TipsHematAirFragment(); else -> TipsFragment()
-                        }
+                        val fragmentTips = TipsDetailFragment.newInstance(kuis.judul, cleanId)
                         parentFragmentManager.beginTransaction().replace(R.id.fragment_container, fragmentTips).addToBackStack(null).commit()
                     }
+                } else {
+                    btnTips.visibility = View.GONE
                 }
             } else {
                 status.text = "Status: Belum Dikerjakan"
@@ -210,6 +258,9 @@ class QuizUtamaFragment : Fragment(R.layout.fragment_quiz_utama_) {
                         userLevel == 1 && kuis.judul.contains("Sampah", ignoreCase = true) -> QuizSoal2Fragment.newInstance(userLevel)
                         userLevel == 1 && kuis.judul.contains("Air", ignoreCase = true) -> QuizSoal3Fragment.newInstance(userLevel)
                         else -> QuizSoalFragment.newInstance(kuis.id, userLevel)
+                    }
+                    fragment.arguments = (fragment.arguments ?: Bundle()).apply {
+                        putString("KUIS_JUDUL", kuis.judul)
                     }
                     parentFragmentManager.beginTransaction().replace(R.id.fragment_container, fragment).addToBackStack(null).commit()
                 }

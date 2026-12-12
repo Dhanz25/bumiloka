@@ -213,15 +213,32 @@ class AdminRepository {
     // --- STATISTIK ---
     fun getStatistik(onResult: (Map<String, Long>) -> Unit) {
         val stats = mutableMapOf<String, Long>()
-        val nodes = listOf("edukasi", "kuis", "users", "tantangan", "badges", "bonus_tantangan")
-        nodes.forEach { node ->
-            db.child(node).addListenerForSingleValueEvent(object : ValueEventListener {
-                override fun onDataChange(snapshot: DataSnapshot) {
-                    stats[node] = snapshot.childrenCount
-                    if (stats.size >= nodes.size) onResult(stats)
-                }
-                override fun onCancelled(error: DatabaseError) {}
-            })
+        val nodes = listOf("edukasi", "kuis", "users", "tantangan", "badges", "bonus_tantangan", "levels")
+
+        // Hapus kuis ekstra/duplikat dari Firebase jika ada
+        com.faiz.bumiloka.data.QuizDataSeeder.cleanupExtraQuizzes { _ ->
+            var completedCount = 0
+            nodes.forEach { node ->
+                db.child(node).addListenerForSingleValueEvent(object : ValueEventListener {
+                    override fun onDataChange(snapshot: DataSnapshot) {
+                        val count = if (snapshot.exists()) snapshot.childrenCount else 0L
+                        stats[node] = count
+                        completedCount++
+                        if (completedCount >= nodes.size) {
+                            onResult(stats.toMap())
+                        }
+                    }
+
+                    override fun onCancelled(error: DatabaseError) {
+                        Log.w("AdminRepo", "Statistik node $node cancelled: ${error.message}")
+                        stats[node] = 0L
+                        completedCount++
+                        if (completedCount >= nodes.size) {
+                            onResult(stats.toMap())
+                        }
+                    }
+                })
+            }
         }
     }
 }

@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.faiz.bumiloka.R
 import com.faiz.bumiloka.adapters.TantanganAdapter
+import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.firebase.database.*
 import com.faiz.bumiloka.model.Tantangan
@@ -23,12 +24,17 @@ class TantanganFragment : Fragment() {
     private lateinit var tvEmpty: TextView
     private val tantanganList = mutableListOf<Tantangan>()
     private var dbListener: ValueEventListener? = null
+    private var hasAutoSeeded = false
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
         val view = inflater.inflate(R.layout.fragment_tantangan2, container, false)
+
+        view.findViewById<MaterialToolbar>(R.id.toolbar)?.setNavigationOnClickListener {
+            parentFragmentManager.popBackStack()
+        }
 
         tvEmpty = view.findViewById(R.id.tv_empty_tantangan)
         recyclerView = view.findViewById(R.id.rv_tantangan)
@@ -67,7 +73,17 @@ class TantanganFragment : Fragment() {
                 adapter.notifyDataSetChanged()
                 tvEmpty.visibility = if (tantanganList.isEmpty()) View.VISIBLE else View.GONE
                 recyclerView.visibility = if (tantanganList.isEmpty()) View.GONE else View.VISIBLE
+
+                val existingTitles = tantanganList.map { it.judul.trim().lowercase() }.toSet()
+                val hasMissing = com.faiz.bumiloka.data.TantanganDataSeeder.SEED_TANTANGAN.any {
+                    it.judul.trim().lowercase() !in existingTitles
+                }
+                if (!hasAutoSeeded && hasMissing) {
+                    hasAutoSeeded = true
+                    com.faiz.bumiloka.data.TantanganDataSeeder.seedAllTantangan { _, _ -> }
+                }
             }
+
             override fun onCancelled(error: DatabaseError) {
                 if (isAdded) {
                     Toast.makeText(requireContext(), "Error: ${error.message}", Toast.LENGTH_SHORT).show()
@@ -105,6 +121,8 @@ class TantanganFragment : Fragment() {
                     putString("judul", it.judul)
                     putString("deskripsi", it.deskripsi)
                     putString("imageUrl", it.imageUrl)
+                    putString("type", it.type)
+                    putInt("targetCount", it.targetCount)
                     putString("badgeId", it.badgeId)
                     putString("materiId", it.materiId)
                     putString("quizId", it.quizId)

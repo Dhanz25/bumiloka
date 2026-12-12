@@ -62,19 +62,8 @@
         tools:layout="@layout/activity_quizutama" />
 
     <fragment
-        android:id="@+id/quizSelesai_Fragment"
-        android:name="com.faiz.bumiloka.QuizSelesai_Fragment"
-        android:label="Kuis Selesai"
-        tools:layout="@layout/activity_quizselesai" />
-
-    <fragment
         android:id="@+id/quizMenang1_Fragment"
         android:name="com.faiz.bumiloka.QuizMenang1_Fragment"
         android:label="Kuis Menang 1" />
-
-    <fragment
-        android:id="@+id/quizMenang2_Fragment"
-        android:name="com.faiz.bumiloka.QuizMenang2_Fragment"
-        android:label="Kuis Menang 2" />
 
 </navigation>

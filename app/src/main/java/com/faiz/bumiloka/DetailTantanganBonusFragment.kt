@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.view.View
 import android.widget.*
 import androidx.fragment.app.Fragment
-import com.faiz.bumiloka.model.BonusChallengeModel
 import com.google.firebase.auth.FirebaseAuth
 import java.text.SimpleDateFormat
 import java.util.*
@@ -43,8 +42,11 @@ class DetailTantanganBonusFragment : Fragment(R.layout.fragment_detail_tantangan
 
         tvJudul.text = judul ?: ""
         tvDesc.text = deskripsi ?: ""
-        
-        view.findViewById<ImageButton>(R.id.btnBack).setOnClickListener {
+
+        view.findViewById<ImageButton>(R.id.btnBack)?.setOnClickListener {
+            if (isAdded) parentFragmentManager.popBackStack()
+        }
+        view.findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar)?.setNavigationOnClickListener {
             if (isAdded) parentFragmentManager.popBackStack()
         }
 
@@ -52,7 +54,7 @@ class DetailTantanganBonusFragment : Fragment(R.layout.fragment_detail_tantangan
             ivIcon.setImageResource(R.drawable.ic_quiz)
             tvProgress.text = "Selesaikan kuis untuk klaim lencana"
             btnAksi.text = "Mulai Kuis Kilat"
-            
+
             val ctx = context
             if (ctx != null && badgeId != null && BadgeHelper.punyaBadge(ctx, badgeId!!)) {
                 btnAksi.text = "Lencana Sudah Didapat ✓"
@@ -66,6 +68,9 @@ class DetailTantanganBonusFragment : Fragment(R.layout.fragment_detail_tantangan
                             putString("badge_id", badgeId)
                             putString("challenge_id", bonusId)
                             putBoolean("IS_TANTANGAN_BONUS", true)
+                            if (!judul.isNullOrEmpty()) {
+                                putString("KUIS_JUDUL", judul)
+                            }
                         }
                         parentFragmentManager.beginTransaction()
                             .replace(R.id.fragment_container, fragment)
@@ -86,11 +91,11 @@ class DetailTantanganBonusFragment : Fragment(R.layout.fragment_detail_tantangan
         if (userId == "guest") return
 
         val pref = ctx.getSharedPreferences("BONUS_PROGRESS_$userId", Context.MODE_PRIVATE)
-        
+
         val doneCount = pref.getInt("done_$bonusId", 0)
         val lastDate = pref.getString("last_date_$bonusId", "")
         val today = SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date())
-        
+
         tvProgress.text = "Progres: $doneCount / $targetDays Hari"
 
         if (doneCount >= targetDays) {
@@ -111,14 +116,20 @@ class DetailTantanganBonusFragment : Fragment(R.layout.fragment_detail_tantangan
                     .putInt("done_$bonusId", newCount)
                     .putString("last_date_$bonusId", today)
                     .apply()
-                
+
+                val challengeTitle = judul?.takeIf { it.isNotEmpty() } ?: "Tantangan Harian"
                 if (newCount >= targetDays) {
+                    AktivitasManager.tambahAktivitas(ctx, "Menyelesaikan Tantangan: $challengeTitle", "TANTANGAN", 0)
                     // PANGGIL POPUP DI SINI
                     badgeId?.let { BadgeHelper.tambahBadge(ctx, it, true) }
                 } else {
+                    AktivitasManager.tambahAktivitas(ctx, "Progres Harian: $challengeTitle ($newCount/$targetDays Hari)", "TANTANGAN", 0)
                     Toast.makeText(ctx, "Laporan diterima! Semangat!", Toast.LENGTH_SHORT).show()
                 }
                 updateCommitmentUI(tvProgress, btnAksi)
+                
+                // Tutup fragment setelah klik sehingga akan refresh HomeFragment dan kartu tantangan menghilang hari ini
+                parentFragmentManager.popBackStack()
             }
         }
     }

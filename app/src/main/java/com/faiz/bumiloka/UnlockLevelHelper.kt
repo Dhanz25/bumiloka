@@ -8,8 +8,6 @@ import com.google.firebase.database.FirebaseDatabase
 object UnlockLevelHelper {
 
     fun checkAndUnlockNextLevel(context: Context, currentLevel: Int) {
-        if (currentLevel >= 3) return
-
         val userId = FirebaseAuth.getInstance().currentUser?.uid ?: return
         val prefMisi = context.getSharedPreferences("MISI_${userId}_LEVEL_$currentLevel", Context.MODE_PRIVATE)
         
@@ -22,9 +20,7 @@ object UnlockLevelHelper {
         }
     }
 
-    private fun unlockNextLevel(context: Context, nextLevel: Int) {
-        if (nextLevel > 3) return
-
+    fun unlockNextLevel(context: Context, nextLevel: Int) {
         val userId = FirebaseAuth.getInstance().currentUser?.uid ?: return
         val db = FirebaseDatabase.getInstance().reference.child("users").child(userId)
 
@@ -32,13 +28,13 @@ object UnlockLevelHelper {
             val highest = (snapshot.value as? Long)?.toInt() ?: 1
 
             if (nextLevel > highest) {
-                // Hanya update level yang terbuka, jangan paksa ganti level aktif
                 db.child("highestUnlockedLevel").setValue(nextLevel)
                 
-                // Hapus baris ini agar user tidak tiba-tiba pindah level saat masih di fragment sebelumnya
-                // db.child("level").setValue(nextLevel)
-                // val pref = context.getSharedPreferences("LEVEL_SYSTEM", Context.MODE_PRIVATE)
-                // pref.edit().putInt("current_level", nextLevel).apply()
+                // Lencana yang diberikan adalah dari level yang diselesaikan (sebelumnya)
+                val completedLevel = nextLevel - 1
+                if (completedLevel >= 1) {
+                    BadgeHelper.tambahBadgeForLevel(context, completedLevel, showPopup = true)
+                }
                 
                 Log.d("UnlockLevel", "Level $nextLevel berhasil dibuka!")
             }
@@ -47,8 +43,9 @@ object UnlockLevelHelper {
         }
     }
 
-    fun isLevelUnlocked(level: Int, highestUnlocked: Int): Boolean {
-        if (level > 3) return false
-        return level <= highestUnlocked
+    fun isLevelUnlocked(level: Int, highestUnlocked: Int, totalPoint: Int = 0): Boolean {
+        if (level <= 1) return true
+        val cumPointsNeeded = LevelHelper.getCumulativePointsForLevel(level)
+        return level <= highestUnlocked || totalPoint >= cumPointsNeeded
     }
 }

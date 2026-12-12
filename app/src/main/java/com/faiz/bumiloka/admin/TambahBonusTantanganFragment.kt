@@ -1,7 +1,6 @@
 package com.faiz.bumiloka.admin
 
 import android.os.Bundle
-import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -9,7 +8,9 @@ import android.widget.*
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import com.faiz.bumiloka.R
+import com.faiz.bumiloka.adapters.BonusTantanganAdapter
 import com.faiz.bumiloka.model.BonusChallengeModel
+import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.textfield.TextInputLayout
 
@@ -23,7 +24,7 @@ class TambahBonusTantanganFragment : Fragment() {
     private lateinit var swAktif: MaterialSwitch
     private lateinit var btnSimpan: Button
     private lateinit var progressBar: ProgressBar
-    private lateinit var tvTitle: TextView
+    private lateinit var toolbar: MaterialToolbar
     
     private lateinit var spinnerBadge: AutoCompleteTextView
     private lateinit var spinnerType: AutoCompleteTextView
@@ -50,7 +51,7 @@ class TambahBonusTantanganFragment : Fragment() {
         arguments?.let { args ->
             editId = args.getString("id")
             if (editId != null) {
-                tvTitle.text = "Edit Tantangan Bonus"
+                toolbar.title = "Edit Tantangan Bonus"
                 etJudul.setText(args.getString("judul"))
                 etDeskripsi.setText(args.getString("deskripsi"))
                 swAktif.isChecked = args.getBoolean("aktif", true)
@@ -74,13 +75,15 @@ class TambahBonusTantanganFragment : Fragment() {
     }
 
     private fun initViews(view: View) {
+        toolbar = view.findViewById(R.id.toolbar)
+        toolbar.setNavigationOnClickListener { parentFragmentManager.popBackStack() }
+
         etJudul = view.findViewById(R.id.et_judul)
         etDeskripsi = view.findViewById(R.id.et_deskripsi)
         swAktif = view.findViewById(R.id.sw_aktif)
         btnSimpan = view.findViewById(R.id.btn_simpan)
         progressBar = view.findViewById(R.id.progress_bar)
-        tvTitle = view.findViewById(R.id.tv_title_tambah)
-        
+
         spinnerBadge = view.findViewById(R.id.spinner_badge)
         spinnerType = view.findViewById(R.id.spinner_type)
         spinnerQuiz = view.findViewById(R.id.spinner_quiz)
@@ -148,47 +151,38 @@ class TambahBonusTantanganFragment : Fragment() {
     private fun simpanData() {
         val judul = etJudul.text.toString().trim()
         val deskripsi = etDeskripsi.text.toString().trim()
-        val targetDaysStr = etTargetDays.text.toString().trim()
-        val targetDays = if (targetDaysStr.isEmpty()) 1 else targetDaysStr.toInt()
+        val targetDays = etTargetDays.text.toString().toIntOrNull() ?: 1
 
-        if (judul.isEmpty()) { etJudul.error = "Judul wajib"; return }
-        if (deskripsi.isEmpty()) { etDeskripsi.error = "Deskripsi wajib"; return }
-        
-        // PERBAIKAN: Validasi Lencana diperingatkan tapi jangan langsung mematikan proses jika edit
-        if (selectedBadgeId.isEmpty() && editId == null) {
-            Toast.makeText(requireContext(), "Silakan pilih Hadiah Lencana", Toast.LENGTH_SHORT).show()
+        if (judul.isEmpty()) {
+            etJudul.error = "Judul wajib diisi"
             return
         }
 
         progressBar.visibility = View.VISIBLE
         btnSimpan.isEnabled = false
 
-        val bonus = BonusChallengeModel(
-            id = editId ?: "",
+        val id = editId ?: java.util.UUID.randomUUID().toString()
+        val item = BonusChallengeModel(
+            id = id,
             judul = judul,
             deskripsi = deskripsi,
             badgeId = selectedBadgeId,
-            materiId = selectedMateriId, // Sekarang opsional agar tidak error jika spinner disembunyikan
             type = selectedType,
-            targetDays = if (selectedType == "COMMITMENT") targetDays else 1,
-            quizId = if (selectedType == "QUIZ") selectedQuizId else "",
+            targetDays = targetDays,
+            quizId = selectedQuizId,
+            materiId = selectedMateriId,
             aktif = swAktif.isChecked,
             createdAt = System.currentTimeMillis()
         )
 
-        Log.d("TambahBonus", "Data yang dikirim: $bonus")
-
-        viewModel.saveBonusTantangan(bonus) { success, errorMsg ->
-            if (isAdded) {
-                progressBar.visibility = View.GONE
-                btnSimpan.isEnabled = true
-                if (success) {
-                    Toast.makeText(requireContext(), "Berhasil disimpan", Toast.LENGTH_SHORT).show()
-                    parentFragmentManager.popBackStack()
-                } else {
-                    Toast.makeText(requireContext(), "Gagal: ${errorMsg ?: "Kesalahan Database"}", Toast.LENGTH_LONG).show()
-                    Log.e("TambahBonus", "Gagal Simpan: $errorMsg")
-                }
+        viewModel.saveBonusTantangan(item) { success, _ ->
+            progressBar.visibility = View.GONE
+            btnSimpan.isEnabled = true
+            if (success) {
+                Toast.makeText(requireContext(), "Berhasil menyimpan tantangan bonus", Toast.LENGTH_SHORT).show()
+                parentFragmentManager.popBackStack()
+            } else {
+                Toast.makeText(requireContext(), "Gagal menyimpan", Toast.LENGTH_SHORT).show()
             }
         }
     }

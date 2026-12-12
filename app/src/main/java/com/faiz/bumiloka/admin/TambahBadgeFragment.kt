@@ -9,8 +9,11 @@ import androidx.core.widget.addTextChangedListener
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import com.faiz.bumiloka.BadgeVisualHelper
+import com.faiz.bumiloka.LevelHelper
+import com.faiz.bumiloka.LevelModel
 import com.faiz.bumiloka.R
 import com.faiz.bumiloka.model.Badge
+import com.google.android.material.appbar.MaterialToolbar
 
 class TambahBadgeFragment : Fragment() {
 
@@ -23,12 +26,16 @@ class TambahBadgeFragment : Fragment() {
     private lateinit var ivPreview: ImageView
     private lateinit var btnSimpan: Button
     private lateinit var progressBar: ProgressBar
-    private lateinit var tvTitle: TextView
+    private lateinit var toolbar: MaterialToolbar
 
     private var selectedLevel: Int = 1
+    private val availableLevelList = mutableListOf<LevelModel>()
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
         val view = inflater.inflate(R.layout.fragment_tambah_badge, container, false)
+
+        toolbar = view.findViewById(R.id.toolbar)
+        toolbar.setNavigationOnClickListener { parentFragmentManager.popBackStack() }
 
         etNama = view.findViewById(R.id.et_nama_badge)
         etDeskripsi = view.findViewById(R.id.et_deskripsi_badge)
@@ -36,7 +43,6 @@ class TambahBadgeFragment : Fragment() {
         ivPreview = view.findViewById(R.id.iv_preview_badge)
         btnSimpan = view.findViewById(R.id.btn_simpan_badge)
         progressBar = view.findViewById(R.id.progress_tambah_badge)
-        tvTitle = view.findViewById(R.id.tv_title_tambah_badge)
 
         setupLevelSpinner()
 
@@ -48,7 +54,7 @@ class TambahBadgeFragment : Fragment() {
         arguments?.let { args ->
             editId = args.getString("id")
             if (editId != null) {
-                tvTitle.text = "Edit Lencana"
+                toolbar.title = "Edit Lencana"
                 btnSimpan.text = "Update Lencana"
                 etNama.setText(args.getString("nama"))
                 etDeskripsi.setText(args.getString("deskripsi"))
@@ -78,13 +84,39 @@ class TambahBadgeFragment : Fragment() {
     }
 
     private fun setupLevelSpinner() {
-        val levels = listOf("Level 1", "Level 2", "Level 3", "Umum")
-        val adapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, levels)
-        spinnerLevel.setAdapter(adapter)
-        spinnerLevel.setOnItemClickListener { _, _, position, _ ->
-            selectedLevel = if (position == 3) 0 else position + 1
-            // Langsung update preview saat level diubah (Bentuk lencana akan berubah)
-            updatePreview()
+        val ctx = context ?: return
+        LevelHelper.getAllLevels(ctx) { levelList ->
+            if (!isAdded) return@getAllLevels
+            availableLevelList.clear()
+            availableLevelList.addAll(levelList)
+
+            val displayList = mutableListOf<String>()
+            displayList.add("Umum")
+            levelList.forEach {
+                val label = "Level ${it.level}${if (it.title.isNotEmpty()) " - ${it.title}" else ""}"
+                displayList.add(label)
+            }
+
+            val adapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, displayList)
+            spinnerLevel.setAdapter(adapter)
+
+            val currentText = if (selectedLevel == 0) {
+                "Umum"
+            } else {
+                val match = levelList.find { it.level == selectedLevel }
+                if (match != null) "Level ${match.level}${if (match.title.isNotEmpty()) " - ${match.title}" else ""}"
+                else "Level $selectedLevel"
+            }
+            spinnerLevel.setText(currentText, false)
+
+            spinnerLevel.setOnItemClickListener { _, _, position, _ ->
+                selectedLevel = if (position == 0) {
+                    0
+                } else {
+                    availableLevelList[position - 1].level
+                }
+                updatePreview()
+            }
         }
     }
 
@@ -94,6 +126,13 @@ class TambahBadgeFragment : Fragment() {
 
         if (nama.isEmpty()) { etNama.error = "Nama wajib diisi"; return }
 
+        val rawText = spinnerLevel.text.toString().trim()
+        val finalLevel = if (rawText.equals("Umum", ignoreCase = true)) {
+            0
+        } else {
+            Regex("""\d+""").find(rawText)?.value?.toIntOrNull() ?: selectedLevel
+        }
+
         progressBar.visibility = View.VISIBLE
         btnSimpan.isEnabled = false
 
@@ -102,7 +141,7 @@ class TambahBadgeFragment : Fragment() {
             nama = nama,
             deskripsi = desc,
             imageUrl = "", // Tidak perlu simpan image path karena ikon digambar dinamis dari Nama + Level
-            level = selectedLevel,
+            level = finalLevel,
             createdAt = System.currentTimeMillis()
         )
 

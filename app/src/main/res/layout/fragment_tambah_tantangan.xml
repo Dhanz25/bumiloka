@@ -1,213 +1,228 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F5F5F5"
-    android:fillViewport="true">
+    android:fitsSystemWindows="true"
+    android:background="#F5F5F5">
 
-    <LinearLayout
+    <com.google.android.material.appbar.AppBarLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
+        android:background="#F5F5F5"
+        app:elevation="0dp">
 
-        <TextView
-            android:id="@+id/tv_title_tambah_tantangan"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Tambah Tantangan"
-            android:textSize="22sp"
-            android:textStyle="bold"
-            android:textColor="#1B5E20"
-            android:layout_marginBottom="16dp"/>
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            app:navigationIcon="@drawable/ic_back_arrow"
+            app:navigationIconTint="#1B5E20"
+            app:titleTextColor="#1B5E20"
+            app:title="Tambah Tantangan" />
 
-        <!-- Area Pilih Gambar -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/btn_select_image"
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true"
+        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:clickable="true"
-            android:focusable="true"
-            app:cardBackgroundColor="@color/white"
-            app:cardCornerRadius="12dp"
-            app:cardElevation="2dp">
-            <LinearLayout
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:paddingBottom="120dp">
+
+            <!-- Area Pilih Gambar -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/btn_select_image"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="8dp">
-                <ImageView
-                    android:id="@+id/iv_preview_tantangan"
-                    android:layout_width="match_parent"
-                    android:layout_height="180dp"
-                    android:scaleType="centerCrop"
-                    android:src="@drawable/img_lingkungan"
-                    android:contentDescription="Preview Banner" />
-                <TextView
+                android:layout_marginBottom="16dp"
+                android:clickable="true"
+                android:focusable="true"
+                app:cardBackgroundColor="@color/white"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="2dp">
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Klik untuk pilih banner tantangan"
-                    android:gravity="center"
-                    android:textSize="12sp"
-                    android:layout_marginTop="8dp"
-                    android:textColor="@color/dark_green"/>
-                <com.google.android.material.textfield.TextInputLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:hint="Nama Drawable (Opsional)"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
-                    android:layout_marginTop="8dp">
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/et_image_url_tantangan"
+                    android:orientation="vertical"
+                    android:padding="8dp">
+                    <ImageView
+                        android:id="@+id/iv_preview_tantangan"
+                        android:layout_width="match_parent"
+                        android:layout_height="180dp"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/img_lingkungan"
+                        android:contentDescription="Preview Banner" />
+                    <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:textSize="12sp"/>
-                </com.google.android.material.textfield.TextInputLayout>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+                        android:text="Klik untuk pilih banner tantangan"
+                        android:gravity="center"
+                        android:textSize="12sp"
+                        android:layout_marginTop="8dp"
+                        android:textColor="@color/dark_green"/>
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="Nama Drawable (Opsional)"
+                        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                        android:layout_marginTop="8dp">
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/et_image_url_tantangan"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textSize="12sp"/>
+                    </com.google.android.material.textfield.TextInputLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
-        <!-- Judul -->
-        <com.google.android.material.textfield.TextInputLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="Judul Tantangan"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
-            android:layout_marginBottom="12dp">
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/et_judul_tantangan"
+            <!-- Judul -->
+            <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="@color/dark_green"/>
-        </com.google.android.material.textfield.TextInputLayout>
+                android:hint="Judul Tantangan"
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                android:layout_marginBottom="12dp">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/et_judul_tantangan"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/dark_green"/>
+            </com.google.android.material.textfield.TextInputLayout>
 
-        <!-- Deskripsi -->
-        <com.google.android.material.textfield.TextInputLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="Deskripsi"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
-            android:layout_marginBottom="16dp">
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/et_deskripsi_tantangan"
+            <!-- Deskripsi -->
+            <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minLines="3"
+                android:hint="Deskripsi"
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                android:layout_marginBottom="16dp">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/et_deskripsi_tantangan"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minLines="3"
+                    android:textColor="@color/dark_green"
+                    android:inputType="textMultiLine"/>
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <!-- Dropdown Tipe Tantangan -->
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:hint="Tipe Tantangan">
+                <AutoCompleteTextView
+                    android:id="@+id/spinner_tipe_tantangan"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="none"
+                    android:text="SINGLE (1 Materi &amp; 1 Kuis)"
+                    android:textColor="@color/dark_green"/>
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <!-- Target Jumlah (Muncul jika tipe COUNT) -->
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/layout_target_count"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Target Jumlah (Contoh: 3)"
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                android:layout_marginBottom="12dp"
+                android:visibility="gone">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/et_target_count"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="number"
+                    android:text="1"
+                    android:textColor="@color/dark_green"/>
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <!-- Dropdown Level User -->
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:hint="Target Level User">
+                <AutoCompleteTextView
+                    android:id="@+id/spinner_level_tantangan"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="none"
+                    android:textColor="@color/dark_green"/>
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <!-- Dropdown Materi -->
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/layout_spinner_materi"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:hint="Hubungkan dengan Materi">
+                <AutoCompleteTextView
+                    android:id="@+id/spinner_materi_tantangan"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="none"
+                    android:textColor="@color/dark_green"/>
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <!-- Dropdown Kuis -->
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/layout_spinner_kuis"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:hint="Hubungkan dengan Kuis">
+                <AutoCompleteTextView
+                    android:id="@+id/spinner_kuis_tantangan"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="none"
+                    android:textColor="@color/dark_green"/>
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switch_aktif_tantangan"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="24dp"
+                android:text="Status Tantangan (Aktif)"
+                android:checked="true"
                 android:textColor="@color/dark_green"
-                android:inputType="textMultiLine"/>
-        </com.google.android.material.textfield.TextInputLayout>
+                android:textStyle="bold" />
 
-        <!-- Dropdown Tipe Tantangan -->
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:hint="Tipe Tantangan">
-            <AutoCompleteTextView
-                android:id="@+id/spinner_tipe_tantangan"
-                android:layout_width="match_parent"
+            <ProgressBar
+                android:id="@+id/progress_tambah_tantangan"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:inputType="none"
-                android:text="SINGLE (1 Materi &amp; 1 Kuis)"
-                android:textColor="@color/dark_green"/>
-        </com.google.android.material.textfield.TextInputLayout>
+                android:layout_gravity="center"
+                android:visibility="gone"
+                android:layout_marginBottom="8dp"/>
 
-        <!-- Target Jumlah (Muncul jika tipe COUNT) -->
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/layout_target_count"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="Target Jumlah (Contoh: 3)"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
-            android:layout_marginBottom="12dp"
-            android:visibility="gone">
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/et_target_count"
+            <Button
+                android:id="@+id/btn_simpan_tantangan"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="number"
-                android:text="1"
-                android:textColor="@color/dark_green"/>
-        </com.google.android.material.textfield.TextInputLayout>
+                android:layout_height="60dp"
+                android:text="Simpan Tantangan"
+                android:backgroundTint="#4CAF50"
+                android:textColor="#FFFFFF"
+                app:cornerRadius="12dp"
+                android:textStyle="bold"/>
 
-        <!-- Dropdown Level User -->
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:hint="Target Level User">
-            <AutoCompleteTextView
-                android:id="@+id/spinner_level_tantangan"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="none"
-                android:textColor="@color/dark_green"/>
-        </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
 
-        <!-- Dropdown Materi -->
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/layout_spinner_materi"
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:hint="Hubungkan dengan Materi">
-            <AutoCompleteTextView
-                android:id="@+id/spinner_materi_tantangan"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="none"
-                android:textColor="@color/dark_green"/>
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <!-- Dropdown Kuis -->
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/layout_spinner_kuis"
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:hint="Hubungkan dengan Kuis">
-            <AutoCompleteTextView
-                android:id="@+id/spinner_kuis_tantangan"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="none"
-                android:textColor="@color/dark_green"/>
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/switch_aktif_tantangan"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="24dp"
-            android:text="Status Tantangan (Aktif)"
-            android:checked="true"
-            android:textColor="@color/dark_green"
-            android:textStyle="bold" />
-
-        <ProgressBar
-            android:id="@+id/progress_tambah_tantangan"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:visibility="gone"
-            android:layout_marginBottom="8dp"/>
-
-        <Button
-            android:id="@+id/btn_simpan_tantangan"
-            android:layout_width="match_parent"
-            android:layout_height="60dp"
-            android:text="Simpan Tantangan"
-            android:backgroundTint="#4CAF50"
-            android:textColor="#FFFFFF"
-            app:cornerRadius="12dp"
-            android:textStyle="bold"/>
-
-    </LinearLayout>
-</ScrollView>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

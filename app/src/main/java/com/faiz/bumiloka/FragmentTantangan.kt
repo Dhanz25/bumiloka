@@ -6,6 +6,8 @@ import android.view.View
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -26,6 +28,14 @@ class TantanganFragment : Fragment(R.layout.fragment_tantangan) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        // ✅ Perbaikan: Tangani status bar agar header tidak tertutup
+        val header = view.findViewById<View>(R.id.header)
+        ViewCompat.setOnApplyWindowInsetsListener(header) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(0, systemBars.top, 0, 0)
+            insets
+        }
 
         (activity as? MainActivity)?.setBottomNavigationVisibility(false)
 
@@ -130,6 +140,18 @@ class TantanganFragment : Fragment(R.layout.fragment_tantangan) {
                 
                 progressBar.visibility = View.GONE
                 rvTantangan.visibility = if (tantanganList.isNotEmpty()) View.VISIBLE else View.GONE
+
+                val existingTitles = snapshot.children.mapNotNull { it.child("judul").value?.toString()?.trim()?.lowercase() }.toSet()
+                val hasMissing = com.faiz.bumiloka.data.TantanganDataSeeder.SEED_TANTANGAN.any {
+                    it.judul.trim().lowercase() !in existingTitles
+                }
+                if (hasMissing) {
+                    com.faiz.bumiloka.data.TantanganDataSeeder.seedAllTantangan { success, _ ->
+                        if (success && isAdded) {
+                            loadTantanganUtama(level)
+                        }
+                    }
+                }
             }
 
             override fun onCancelled(error: DatabaseError) {

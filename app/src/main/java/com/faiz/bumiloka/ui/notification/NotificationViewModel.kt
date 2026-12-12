@@ -15,13 +15,15 @@ class NotificationViewModel(application: Application) : AndroidViewModel(applica
     
     private val _currentCategory = MutableStateFlow("Semua")
     
+    private val userId = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: "guest"
+    
     @OptIn(ExperimentalCoroutinesApi::class)
     val notifications: StateFlow<List<NotificationEntity>> = _currentCategory
         .flatMapLatest { category ->
             if (category == "Semua") {
-                repository.allNotifications
+                repository.getAllNotifications(userId)
             } else {
-                repository.getNotificationsByCategory(category)
+                repository.getNotificationsByCategory(userId, category)
             }
         }
         .stateIn(
@@ -35,7 +37,7 @@ class NotificationViewModel(application: Application) : AndroidViewModel(applica
     init {
         val dao = NotificationDatabase.getDatabase(application).notificationDao()
         repository = NotificationRepository(dao)
-        unreadCount = repository.unreadCount.stateIn(
+        unreadCount = repository.getUnreadCount(userId).stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5000),
             0
@@ -51,7 +53,7 @@ class NotificationViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun markAllAsRead() = viewModelScope.launch {
-        repository.markAllAsRead()
+        repository.markAllAsRead(userId)
     }
 
     fun deleteNotification(notification: NotificationEntity) = viewModelScope.launch {
@@ -59,6 +61,6 @@ class NotificationViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun clearAll() = viewModelScope.launch {
-        repository.clearAll()
+        repository.clearAll(userId)
     }
 }

@@ -12,6 +12,7 @@ import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.faiz.bumiloka.R
 import com.faiz.bumiloka.adapters.AdminKuisAdapter
+import com.faiz.bumiloka.data.QuizDataSeeder
 import com.faiz.bumiloka.databinding.FragmentKuisBinding
 import com.faiz.bumiloka.model.Kuis
 
@@ -22,6 +23,9 @@ class KuisFragment : Fragment() {
     private val viewModel: AdminViewModel by viewModels()
     private lateinit var adapter: AdminKuisAdapter
     private var fullList = listOf<Kuis>()
+    private var currentQuery = ""
+    private var currentLevel = 0 // 0 means all levels
+    private var hasAutoSeeded = false
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -35,9 +39,10 @@ class KuisFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         
         binding.toolbar.setNavigationOnClickListener { parentFragmentManager.popBackStack() }
-        
+
         setupRecyclerView()
         setupSearchView()
+        setupChipGroup()
         observeViewModel()
 
         binding.fabTambahKuis.setOnClickListener {
@@ -58,38 +63,91 @@ class KuisFragment : Fragment() {
 
     private fun setupSearchView() {
         binding.searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?): Boolean {
-                filterList(query)
-                return true
-            }
+            override fun onQueryTextSubmit(query: String?): Boolean = false
 
             override fun onQueryTextChange(newText: String?): Boolean {
-                filterList(newText)
+                currentQuery = newText.orEmpty()
+                filterList()
                 return true
             }
         })
     }
 
-    private fun filterList(query: String?) {
-        val filtered = if (query.isNullOrBlank()) {
-            fullList
-        } else {
-            fullList.filter { it.judul.contains(query, ignoreCase = true) }
+    private fun setupChipGroup() {
+        val ctx = context ?: return
+        com.faiz.bumiloka.LevelHelper.getAllLevels(ctx) { levelList ->
+            if (!isAdded) return@getAllLevels
+
+            val chipGroup = binding.chipGroupLevel
+            for (i in chipGroup.childCount - 1 downTo 0) {
+                val view = chipGroup.getChildAt(i)
+                if (view.id != R.id.chip_all) {
+                    chipGroup.removeView(view)
+                }
+            }
+
+            for (levelObj in levelList) {
+                val chip = com.google.android.material.chip.Chip(android.view.ContextThemeWrapper(requireContext(), com.google.android.material.R.style.Widget_Material3_Chip_Filter)).apply {
+                    id = View.generateViewId()
+                    text = "Level ${levelObj.level}"
+                    tag = levelObj.level
+                    isCheckable = true
+                    isClickable = true
+                }
+                chipGroup.addView(chip)
+            }
+
+            chipGroup.setOnCheckedStateChangeListener { group, checkedIds ->
+                val checkedId = checkedIds.firstOrNull() ?: R.id.chip_all
+                if (checkedId == R.id.chip_all) {
+                    currentLevel = 0
+                } else {
+                    val checkedChip = group.findViewById<com.google.android.material.chip.Chip>(checkedId)
+                    currentLevel = (checkedChip?.tag as? Int) ?: 0
+                }
+                filterList()
+            }
+        }
+    }
+
+    private fun filterList() {
+        val filtered = fullList.filter { kuis ->
+            val matchesQuery = currentQuery.isBlank() || kuis.judul.contains(currentQuery, ignoreCase = true)
+            val matchesLevel = currentLevel == 0 || kuis.level == currentLevel
+            matchesQuery && matchesLevel
         }
         adapter.submitList(filtered)
         binding.layoutEmpty.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+        binding.rvKuis.visibility = if (filtered.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun observeViewModel() {
         viewModel.kuisList.observe(viewLifecycleOwner) { list ->
             fullList = list.sortedByDescending { it.createdAt }
-            val currentQuery = binding.searchView.query.toString()
-            if (currentQuery.isEmpty()) {
-                adapter.submitList(fullList)
-                binding.layoutEmpty.visibility = if (fullList.isEmpty()) View.VISIBLE else View.GONE
-                binding.rvKuis.visibility = if (fullList.isEmpty()) View.GONE else View.VISIBLE
-            } else {
-                filterList(currentQuery)
+            filterList()
+
+            // Otomatis seeder jika ada kuis standar yang belum masuk ke sistem Firebase atau jika ada duplikat/ekstra
+            val existingTitles = list.map { it.judul.trim().lowercase() }.toSet()
+            val hasMissingSeedQuiz = QuizDataSeeder.SEED_QUIZZES.any {
+                it.judul.trim().lowercase() !in existingTitles
+            }
+            val hasExtraOrDuplicateQuiz = list.size != QuizDataSeeder.SEED_QUIZZES.size
+
+            if (!hasAutoSeeded && (hasMissingSeedQuiz || hasExtraOrDuplicateQuiz)) {
+                hasAutoSeeded = true
+                runImportQuizzes(showToast = false)
+            }
+        }
+    }
+
+    private fun runImportQuizzes(showToast: Boolean = true) {
+        if (!isAdded) return
+        if (showToast) Toast.makeText(requireContext(), "Memasukkan ${QuizDataSeeder.SEED_QUIZZES.size} paket kuis ke sistem...", Toast.LENGTH_SHORT).show()
+
+        QuizDataSeeder.seedAllQuizzes { success, message ->
+            if (isAdded) {
+                if (showToast) Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
+                viewModel.fetchKuis()
             }
         }
     }

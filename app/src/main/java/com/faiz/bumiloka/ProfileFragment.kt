@@ -151,28 +151,45 @@ class ProfileFragment : Fragment() {
                 val currentLevel = (snapshot.child("level").value as? Long)?.toInt() ?: 1
                 val totalPoint = (snapshot.child("totalPoint").value as? Long)?.toInt() ?: 0
                 
-                // 1. Calculate Mission Count (9 Primary + Bonus + History)
-                var totalMisi = 0
-                
-                // From progress_sync
+                // 1. Kalkulasi akumulasi Misi Selesai lintas level (dari progress_sync, riwayat, dan SharedPreferences)
+                var calculatedMisi = 0
                 val syncNode = snapshot.child("progress_sync")
-                for (lvl in 1..3) {
-                    for (m in 1..3) {
-                        val key = "MISI_${lvl}_misi${m}_selesai"
-                        val valObj = syncNode.child(key).value
-                        if (valObj == true || valObj == 1L || valObj == 1) totalMisi++
+                
+                // Cek semua misi di semua level yang tersimpan di progress_sync Firebase
+                syncNode.children.forEach { child ->
+                    val key = child.key ?: ""
+                    if (key.startsWith("MISI_") && key.endsWith("_selesai")) {
+                        val valObj = child.value
+                        if (valObj == true || valObj == 1L || valObj == 1) {
+                            calculatedMisi++
+                        }
                     }
                 }
                 
-                // From challengeProgress
-                snapshot.child("challengeProgress").children.forEach { child ->
-                    val completed = child.child("completed").value
-                    if (completed == true || completed == 1L || completed == 1) totalMisi++
+                // Cek juga dari SharedPreferences lokal (sebagai jaminan terbaru jika Firebase belum sinkron penuh)
+                var localMisiCount = 0
+                for (lvl in 1..3) {
+                    val misiPref = requireContext().getSharedPreferences("MISI_${auth.currentUser?.uid}_LEVEL_$lvl", android.content.Context.MODE_PRIVATE)
+                    if (misiPref.getBoolean("misi1_selesai", false)) localMisiCount++
+                    if (misiPref.getBoolean("misi2_selesai", false)) localMisiCount++
+                    if (misiPref.getBoolean("misi3_selesai", false)) localMisiCount++
                 }
+
+                // Hindari perhitungan ganda, ambil yang terbesar antara Firebase Progress Sync dan SharedPreferences lokal
+                calculatedMisi = maxOf(calculatedMisi, localMisiCount)
                 
-                // From historical counter
                 val historyCount = (snapshot.child("misiTercapai").value as? Long)?.toInt() ?: 0
-                if (totalMisi < historyCount) totalMisi = historyCount
+                // Sinkronisasikan secara paksa ke nilai paling masuk akal:
+                // Jika history (hasil dari tambahMisiSelesai) entah kenapa lebih rendah dari 
+                // akumulasi real SharedPreferences, paksa tampilkan angka aslinya.
+                val totalMisi = maxOf(calculatedMisi, historyCount)
+                
+                // Jika data lokal lebih baru atau lebih akurat daripada history, perbaiki data di Firebase secara diam-diam.
+                if (calculatedMisi > historyCount) {
+                    auth.currentUser?.uid?.let { uid ->
+                        FirebaseDatabase.getInstance().reference.child("users").child(uid).child("misiTercapai").setValue(calculatedMisi)
+                    }
+                }
 
                 // 2. Collect Unique Badge IDs
                 val ownedIds = mutableSetOf<String>()
@@ -184,14 +201,26 @@ class ProfileFragment : Fragment() {
                 tvTotalPoinBanner.text = totalPoint.toString()
                 tvTotalPoinGrid.text = totalPoint.toString()
                 tvTotalMisi.text = totalMisi.toString()
-                tvTotalLencana.text = ownedIds.size.toString()
+
+                // Hitung jumlah lencana yang valid (benar-benar didapatkan & ada di database /badges)
+                FirebaseDatabase.getInstance().reference.child("badges")
+                    .addListenerForSingleValueEvent(object : ValueEventListener {
+                        override fun onDataChange(badgeSnapshot: DataSnapshot) {
+                            if (!isAdded) return
+                            val validOwnedCount = ownedIds.count { id -> badgeSnapshot.hasChild(id) }
+                            tvTotalLencana.text = validOwnedCount.toString()
+                        }
+                        override fun onCancelled(error: DatabaseError) {
+                            if (isAdded) tvTotalLencana.text = ownedIds.size.toString()
+                        }
+                    })
 
                 updateProfileTheme(currentLevel)
-                BadgeHelper.syncBadges(requireContext())
                 renderEarnedBadgesHorizontal(ownedIds.toList())
             }
             override fun onCancelled(error: DatabaseError) {}
         }
+        BadgeHelper.syncBadges(requireContext())
         userRef?.addValueEventListener(userListener!!)
     }
 
@@ -205,15 +234,7 @@ class ProfileFragment : Fragment() {
             return
         }
 
-        scrollBadges.visibility = View.VISIBLE
-        tvEmptyBadges.visibility = View.GONE
-
-        // Step 1: Render placeholders immediately
-        ownedIds.forEach { id ->
-            addBadgeToContainer(Badge(id = id, nama = "Lencana", level = 1))
-        }
-
-        // Step 2: Update with real metadata from /badges
+        // Fetch real metadata strictly from /badges database
         FirebaseDatabase.getInstance().reference.child("badges")
             .addListenerForSingleValueEvent(object : ValueEventListener {
                 override fun onDataChange(snapshot: DataSnapshot) {
@@ -226,9 +247,17 @@ class ProfileFragment : Fragment() {
                     }
 
                     containerEarnedBadges.removeAllViews()
-                    ownedIds.forEach { id ->
-                        val finalBadge = badgeMap[id] ?: Badge(id = id, nama = "Lencana Baru", level = 1)
-                        addBadgeToContainer(finalBadge)
+                    val validOwnedBadges = ownedIds.mapNotNull { badgeMap[it] }
+
+                    if (validOwnedBadges.isEmpty()) {
+                        scrollBadges.visibility = View.GONE
+                        tvEmptyBadges.visibility = View.VISIBLE
+                    } else {
+                        scrollBadges.visibility = View.VISIBLE
+                        tvEmptyBadges.visibility = View.GONE
+                        validOwnedBadges.forEach { badge ->
+                            addBadgeToContainer(badge)
+                        }
                     }
                 }
                 override fun onCancelled(error: DatabaseError) {}
@@ -252,46 +281,15 @@ class ProfileFragment : Fragment() {
 
     private fun updateProfileTheme(level: Int) {
         if (!isAdded) return
-        val bgRes = when (level) {
-            1 -> R.drawable.bg_level1
-            2 -> R.drawable.bg_level2
-            3 -> R.drawable.bg_level3
-            else -> R.drawable.bg_level1
-        }
-        rlProfileBackground.setBackgroundResource(bgRes)
-        
-        when (level) {
-            1 -> {
-                ivOrnamenProfile1.setImageResource(R.drawable.ic_leaf)
-                ivOrnamenProfile2.setImageResource(R.drawable.ic_eco)
-                ivOrnamenProfile3.setImageResource(R.drawable.ic_leaf)
-            }
-            2 -> {
-                ivOrnamenProfile1.setImageResource(R.drawable.ic_water)
-                ivOrnamenProfile2.setImageResource(R.drawable.ic_bolt)
-                ivOrnamenProfile3.setImageResource(R.drawable.ic_water)
-            }
-            3 -> {
-                ivOrnamenProfile1.setImageResource(R.drawable.ic_trophy)
-                ivOrnamenProfile2.setImageResource(R.drawable.ic_medal)
-                ivOrnamenProfile3.setImageResource(R.drawable.ic_trophy)
-            }
-            else -> {
-                ivOrnamenProfile1.setImageResource(R.drawable.ic_leaf)
-                ivOrnamenProfile2.setImageResource(R.drawable.ic_eco)
-                ivOrnamenProfile3.setImageResource(R.drawable.ic_leaf)
-            }
-        }
+        val theme = LevelVisualHelper.getTheme(level)
+        rlProfileBackground.setBackgroundResource(theme.bgDrawableRes)
+        ivOrnamenProfile1.setImageResource(theme.iconRes)
+        ivOrnamenProfile2.setImageResource(theme.ornamentRes)
+        ivOrnamenProfile3.setImageResource(theme.iconRes)
     }
 
     private fun getLevelTitle(level: Int): String {
-        return when (level) {
-            1 -> "Pemula"
-            2 -> "Pengamat Bumi"
-            3 -> "Pejuang Lingkungan"
-            4 -> "Pahlawan Hijau"
-            else -> "Eco Warrior"
-        }
+        return LevelHelper.getLevelTitle(level)
     }
 
     override fun onDestroyView() {

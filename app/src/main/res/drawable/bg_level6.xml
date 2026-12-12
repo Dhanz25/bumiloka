@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Base Gradient Crimson Rose -->
+    <item>
+        <shape>
+            <gradient
+                android:startColor="#EC407A"
+                android:centerColor="#D81B60"
+                android:endColor="#AD1457"
+                android:angle="135" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <!-- Pattern Eco -->
+    <item android:right="-20dp" android:bottom="-20dp"
+        android:width="150dp" android:height="150dp"
+        android:drawable="@drawable/ic_eco"
+        android:alpha="0.15">
+    </item>
+</layer-list>

@@ -10,6 +10,8 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import com.bumptech.glide.Glide
 import com.faiz.bumiloka.model.Edukasi
@@ -34,6 +36,16 @@ class EdukasiFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        // ✅ Perbaikan: Tangani status bar agar tidak menutupi toolbar
+        val appBar = view.findViewById<View>(R.id.toolbar)?.parent as? View
+        appBar?.let {
+            ViewCompat.setOnApplyWindowInsetsListener(it) { v, insets ->
+                val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+                v.setPadding(0, systemBars.top, 0, 0)
+                insets
+            }
+        }
+
         requireActivity().findViewById<View>(R.id.bottom_navigation)?.visibility = View.GONE
 
         val toolbar = view.findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar)
@@ -48,12 +60,7 @@ class EdukasiFragment : Fragment() {
 
         LevelHelper.getCurrentLevel(requireContext()) { level ->
             userLevel = level
-            val levelName = when (level) {
-                1 -> "Eco Beginner"
-                2 -> "Eco Warrior"
-                3 -> "Nature Protector"
-                else -> "Eco Beginner"
-            }
+            val levelName = LevelHelper.getLevelTitle(level)
             tvEdukasiLevel.text = "Level $level ($levelName)"
             loadEdukasiFromFirebase(level)
         }

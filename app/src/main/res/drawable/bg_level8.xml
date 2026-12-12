@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Base Gradient Lime Green -->
+    <item>
+        <shape>
+            <gradient
+                android:startColor="#9CCC65"
+                android:centerColor="#7CB342"
+                android:endColor="#558B2F"
+                android:angle="135" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <!-- Pattern Leaf -->
+    <item android:right="-20dp" android:bottom="-20dp"
+        android:width="150dp" android:height="150dp"
+        android:drawable="@drawable/ic_leaf"
+        android:alpha="0.15">
+    </item>
+</layer-list>

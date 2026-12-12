@@ -3,17 +3,17 @@ package com.faiz.bumiloka
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
-import android.view.LayoutInflater
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.database.FirebaseDatabase
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.LayoutInflater
 import android.widget.Button
 import android.widget.Toast
 import com.faiz.bumiloka.data.local.NotificationDatabase
 import com.faiz.bumiloka.data.model.NotificationEntity
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.database.FirebaseDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,75 +33,113 @@ object AktivitasHelper {
     private fun saveLocalNotification(context: Context, title: String, body: String, category: String = "Sistem") {
         val database = NotificationDatabase.getDatabase(context.applicationContext)
         val dao = database.notificationDao()
+        val userId = FirebaseAuth.getInstance().currentUser?.uid ?: "guest"
         CoroutineScope(Dispatchers.IO).launch {
             dao.insertNotification(
                 NotificationEntity(
                     title = title,
                     body = body,
                     timestamp = System.currentTimeMillis(),
-                    category = category
+                    category = category,
+                    userId = userId
                 )
             )
         }
     }
 
-    fun tambahPoint(context: Context?, tambahanXP: Int, sumber: String = "Aktivitas", showNotification: Boolean = true) {
+    fun tambahPoint(
+        context: Context?,
+        tambahanXP: Int,
+        sumber: String = "Aktivitas",
+        showNotification: Boolean = true,
+        recordActivity: Boolean = true
+    ) {
         val ctx = context ?: return
+        val appCtx = ctx.applicationContext
         val userId = FirebaseAuth.getInstance().currentUser?.uid ?: return
+
+        if (recordActivity && tambahanXP > 0) {
+            AktivitasManager.tambahAktivitas(
+                appCtx,
+                "Mendapatkan +$tambahanXP XP dari $sumber",
+                "XP",
+                tambahanXP
+            )
+        }
+
         val db = FirebaseDatabase.getInstance().reference.child("users").child(userId)
 
         db.get().addOnSuccessListener { snapshot ->
-            if (!snapshot.exists()) return@addOnSuccessListener
-            
             try {
-                var currentLevel = safeToInt(snapshot.child("level").value).let { if (it <= 0) 1 else it }
-                var currentXP = safeToInt(snapshot.child("xp").value)
-                var totalPoint = safeToInt(snapshot.child("totalPoint").value)
+                var currentLevel = if (snapshot.exists()) {
+                    safeToInt(snapshot.child("level").value).let { if (it <= 0) 1 else it }
+                } else 1
+                var currentXP = if (snapshot.exists()) safeToInt(snapshot.child("xp").value) else 0
+                var totalPoint = if (snapshot.exists()) safeToInt(snapshot.child("totalPoint").value) else 0
 
                 Log.d("AktivitasHelper", "XP Awal: $currentXP, Tambahan: $tambahanXP dari $sumber")
 
                 currentXP += tambahanXP
                 totalPoint += tambahanXP
 
+                var requiredXP = LevelHelper.getRequiredXpForLevel(currentLevel)
                 var naikLevel = false
-                while (currentXP >= 100) {
-                    currentXP -= 100
+                while (currentXP >= requiredXP) {
+                    currentXP -= requiredXP
                     currentLevel++
                     naikLevel = true
+                    requiredXP = LevelHelper.getRequiredXpForLevel(currentLevel)
                 }
 
-                Log.d("AktivitasHelper", "XP Akhir: $currentXP, Level Baru: $currentLevel, Naik Level: $naikLevel")
+                var highestUnlocked = if (snapshot.exists()) safeToInt(snapshot.child("highestUnlockedLevel").value) else 1
+                if (highestUnlocked <= 0) highestUnlocked = 1
+
+                if (currentLevel > highestUnlocked) {
+                    highestUnlocked = currentLevel
+                }
+
+                val levelFromPoints = LevelHelper.calculateUnlockedLevelFromTotalPoint(totalPoint)
+                if (levelFromPoints > highestUnlocked) {
+                    highestUnlocked = levelFromPoints
+                }
+
+                Log.d("AktivitasHelper", "XP Akhir: $currentXP, Level Baru: $currentLevel, Naik Level: $naikLevel, Highest: $highestUnlocked")
 
                 val updates = mapOf(
                     "level" to currentLevel,
                     "xp" to currentXP,
-                    "totalPoint" to totalPoint
+                    "totalPoint" to totalPoint,
+                    "highestUnlockedLevel" to highestUnlocked
                 )
 
+                val requiredForNext = LevelHelper.getRequiredXpForLevel(currentLevel)
                 db.updateChildren(updates).addOnSuccessListener {
-                    // ✅ Catat aktivitas ke riwayat aktivitas user
-                    AktivitasManager.tambahAktivitas(ctx, "Mendapatkan +$tambahanXP XP dari $sumber", "XP", tambahanXP)
-
-                    // Tampilkan Toast agar user tahu berapa XP yang didapat
                     Handler(Looper.getMainLooper()).post {
                         if (!naikLevel) {
-                            Toast.makeText(ctx, "+$tambahanXP XP ($currentXP/100)", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(appCtx, "+$tambahanXP XP ($currentXP/$requiredForNext)", Toast.LENGTH_SHORT).show()
                         }
                     }
 
                     if (showNotification) {
-                        val msg = if (naikLevel) "Luar biasa! Kamu mencapai Level $currentLevel!" 
-                                 else "Selamat! Kamu mendapatkan +$tambahanXP XP dari $sumber."
-                        saveLocalNotification(ctx, if (naikLevel) "Naik Level!" else "Poin Didapat!", msg, "Reward")
+                        val msg = if (naikLevel) "Luar biasa! Kamu mencapai Level $currentLevel!"
+                        else "Selamat! Kamu mendapatkan +$tambahanXP XP dari $sumber."
+                        saveLocalNotification(appCtx, if (naikLevel) "Naik Level!" else "Poin Didapat!", msg, "Reward")
                     }
                 }
 
                 if (naikLevel) {
+                    val completedLevel = currentLevel - 1
+                    if (completedLevel >= 1) {
+                        BadgeHelper.tambahBadgeForLevel(appCtx, completedLevel, showPopup = true)
+                    }
+                    
                     if (ctx is Activity && !ctx.isFinishing) {
                         showLevelUpPopup(ctx, userId, currentLevel, currentXP)
                     }
                 }
-            } catch (e: Exception) { Log.e("AktivitasHelper", "Error: ${e.message}") }
+            } catch (e: Exception) {
+                Log.e("AktivitasHelper", "Error: ${e.message}")
+            }
         }
     }
 
@@ -125,22 +163,32 @@ object AktivitasHelper {
                     context.startActivity(intent)
                 }
             }
-        } catch (e: Exception) { Log.e("AktivitasHelper", "Dialog Error: ${e.message}") }
+        } catch (e: Exception) {
+            Log.e("AktivitasHelper", "Dialog Error: ${e.message}")
+        }
     }
 
-    fun tambahMisiSelesai(context: Context?, sumber: String = "Misi", showNotification: Boolean = true) {
+    fun tambahMisiSelesai(
+        context: Context?,
+        sumber: String = "Misi",
+        showNotification: Boolean = true,
+        recordActivity: Boolean = true
+    ) {
         val ctx = context ?: return
+        val appCtx = ctx.applicationContext
         val userId = FirebaseAuth.getInstance().currentUser?.uid ?: return
+
+        if (recordActivity) {
+            AktivitasManager.tambahAktivitas(appCtx, "Menyelesaikan $sumber", "MISI", 0)
+        }
+
         val db = FirebaseDatabase.getInstance().reference.child("users").child(userId)
 
         db.child("misiTercapai").get().addOnSuccessListener { snapshot ->
             val currentMisi = safeToInt(snapshot.value)
             db.child("misiTercapai").setValue(currentMisi + 1).addOnSuccessListener {
-                // ✅ Catat aktivitas misi selesai
-                AktivitasManager.tambahAktivitas(ctx, "Menyelesaikan $sumber", "MISI", 0)
-                
                 if (showNotification) {
-                    saveLocalNotification(ctx, "Misi Selesai", "$sumber telah kamu selesaikan.", "Aktivitas")
+                    saveLocalNotification(appCtx, "Misi Selesai", "$sumber telah kamu selesaikan.", "Aktivitas")
                 }
             }
         }

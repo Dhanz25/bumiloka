@@ -56,11 +56,11 @@ class hubungi_kami : Fragment() {
         // WhatsApp Intent
         binding.btnWhatsapp.setOnClickListener {
 
-            val phoneNumber = "62882003407888"
+            val phoneNumber = "6287860171646"
 
             val intent = Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse("https://wa.me/62882003407888")
+                Uri.parse("https://wa.me/6287860171646")
             )
 
             try {

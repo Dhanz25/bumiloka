@@ -24,6 +24,7 @@ class PengaturanFragment : Fragment() {
     private var kecamatanList: List<Wilayah> = listOf()
 
     private var isEditMode = false 
+    private var isAlreadyComplete = false
     private var selectedProv = ""
     private var selectedKab = ""
     private var selectedKec = ""
@@ -109,6 +110,7 @@ class PengaturanFragment : Fragment() {
             if (!isAdded || !snapshot.exists()) return@addOnSuccessListener
             
             try {
+                isAlreadyComplete = snapshot.child("isProfileComplete").getValue(Boolean::class.java) ?: false
                 val etNama = view.findViewById<EditText>(R.id.etNama)
                 val etNis = view.findViewById<EditText>(R.id.etNis)
                 val etUmur = view.findViewById<EditText>(R.id.etUmur)
@@ -300,10 +302,19 @@ class PengaturanFragment : Fragment() {
             "isProfileComplete" to true
         )
 
+        val wasAlreadyComplete = isAlreadyComplete
+
         db.child("users").child(userId).updateChildren(userData)
             .addOnSuccessListener {
                 if (!isAdded) return@addOnSuccessListener
                 Toast.makeText(context, "Profil Berhasil Diperbarui!", Toast.LENGTH_SHORT).show()
+                
+                // Berikan lencana profil lengkap HANYA 1 kali di awal jika belum pernah melengkapi profil
+                if (!wasAlreadyComplete) {
+                    isAlreadyComplete = true
+                    BadgeHelper.tambahBadgeProfilLengkap(requireContext(), showPopup = true)
+                }
+
                 isEditMode = false
                 btnSimpan.text = "Ubah Profil"
                 btnBatal.visibility = View.GONE

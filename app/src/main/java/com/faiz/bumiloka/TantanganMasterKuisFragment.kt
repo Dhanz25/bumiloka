@@ -78,11 +78,10 @@ class TantanganMasterKuisFragment :
     }
 
     private fun updateProgress() {
-
-
         val userId = FirebaseAuth.getInstance().currentUser?.uid ?: "guest"
 
         LevelHelper.getCurrentLevel(requireContext()) { level ->
+            if (!isAdded) return@getCurrentLevel
 
             val pref = requireActivity()
                 .getSharedPreferences(
@@ -111,7 +110,6 @@ class TantanganMasterKuisFragment :
             progressBarKuis.progress =
                 (kuisSelesai * 100) / 3
 
-
             // =====================
             // SKOR >= 75
             // =====================
@@ -133,7 +131,6 @@ class TantanganMasterKuisFragment :
             progressBarNilai75.progress =
                 (skor75 * 100) / 3
 
-
             // =====================
             // PROGRESS UTAMA
             // =====================
@@ -148,7 +145,6 @@ class TantanganMasterKuisFragment :
                 "Progress $persen%"
 
             progressBarUtama.progress = persen
-
 
             // =====================
             // TOMBOL
@@ -170,7 +166,6 @@ class TantanganMasterKuisFragment :
             btnSelesai.isEnabled = tantanganSelesai
 
             if (tantanganSelesai) {
-
                 val prefTantangan =
                     requireActivity().getSharedPreferences(
                         "MASTER_KUIS_BADGE",
@@ -184,7 +179,6 @@ class TantanganMasterKuisFragment :
                     )
 
                 if (!sudahDapat) {
-
                     prefTantangan.edit()
                         .putBoolean(
                             "masterkuis_level1",
@@ -192,8 +186,16 @@ class TantanganMasterKuisFragment :
                         )
                         .apply()
 
-                    LencanaHelper.tambahLencana(
-                        "masterkuis_level1"
+                    BadgeHelper.tambahBadge(
+                        requireContext(),
+                        "masterkuis_level1",
+                        showPopup = true
+                    )
+                    AktivitasManager.tambahAktivitas(
+                        requireContext(),
+                        "Menyelesaikan Tantangan Master Kuis",
+                        "TANTANGAN",
+                        0
                     )
                 }
             }

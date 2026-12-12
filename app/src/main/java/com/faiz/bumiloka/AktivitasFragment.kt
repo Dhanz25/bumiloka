@@ -2,15 +2,20 @@ package com.faiz.bumiloka
 
 import android.os.Bundle
 import android.view.View
-import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 class AktivitasFragment : Fragment(R.layout.fragment_aktivitas) {
 
     private lateinit var recyclerView: RecyclerView
-    private lateinit var tvEmpty: TextView
+    private lateinit var layoutEmpty: View
     private lateinit var adapter: AktivitasAdapter
 
     private val displayList = mutableListOf<AktivitasItem>()
@@ -18,11 +23,18 @@ class AktivitasFragment : Fragment(R.layout.fragment_aktivitas) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        // ✅ Terapkan insets pada root view agar konsisten dengan menu lainnya
+        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(0, systemBars.top, 0, 0)
+            insets
+        }
+
         // ✅ Tampilkan Bottom Navigation
         requireActivity().findViewById<View>(R.id.bottom_navigation)?.visibility = View.VISIBLE
 
         recyclerView = view.findViewById(R.id.recyclerAktivitas)
-        tvEmpty = view.findViewById(R.id.tvEmpty)
+        layoutEmpty = view.findViewById(R.id.layoutEmpty)
 
         recyclerView.layoutManager = LinearLayoutManager(requireContext())
         adapter = AktivitasAdapter(displayList)
@@ -34,17 +46,23 @@ class AktivitasFragment : Fragment(R.layout.fragment_aktivitas) {
         // ✅ Tampilkan Bottom Navigation saat kembali ke fragment ini
         requireActivity().findViewById<View>(R.id.bottom_navigation)?.visibility = View.VISIBLE
         loadData()
+        AktivitasManager.syncFromFirebase(requireContext()) {
+            if (isAdded) {
+                loadData()
+            }
+        }
     }
 
     private fun loadData() {
+        if (!isAdded) return
         val data = AktivitasManager.getAktivitas(requireContext())
+            .sortedByDescending { it.timestamp }
 
         displayList.clear()
 
         var lastHeader = ""
 
         for (item in data) {
-
             val label = getHariLabel(item.timestamp)
 
             if (label != lastHeader) {
@@ -56,10 +74,10 @@ class AktivitasFragment : Fragment(R.layout.fragment_aktivitas) {
         }
 
         if (displayList.isEmpty()) {
-            tvEmpty.visibility = View.VISIBLE
+            layoutEmpty.visibility = View.VISIBLE
             recyclerView.visibility = View.GONE
         } else {
-            tvEmpty.visibility = View.GONE
+            layoutEmpty.visibility = View.GONE
             recyclerView.visibility = View.VISIBLE
         }
 
@@ -67,22 +85,21 @@ class AktivitasFragment : Fragment(R.layout.fragment_aktivitas) {
     }
 
     private fun getHariLabel(timestamp: Long): String {
+        val nowCal = Calendar.getInstance()
+        val itemCal = Calendar.getInstance().apply { timeInMillis = timestamp }
 
-        val now = System.currentTimeMillis()
-        val diff = now - timestamp
+        val isToday = nowCal.get(Calendar.YEAR) == itemCal.get(Calendar.YEAR) &&
+            nowCal.get(Calendar.DAY_OF_YEAR) == itemCal.get(Calendar.DAY_OF_YEAR)
 
-        val oneDay = 24 * 60 * 60 * 1000L
+        if (isToday) return "Hari Ini"
 
-        return when {
-            diff < oneDay -> "Hari Ini"
-            diff < 2 * oneDay -> "Kemarin"
-            else -> {
-                val sdf = java.text.SimpleDateFormat(
-                    "dd MMMM yyyy",
-                    java.util.Locale("id", "ID")
-                )
-                sdf.format(java.util.Date(timestamp))
-            }
-        }
+        val yesterdayCal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
+        val isYesterday = yesterdayCal.get(Calendar.YEAR) == itemCal.get(Calendar.YEAR) &&
+            yesterdayCal.get(Calendar.DAY_OF_YEAR) == itemCal.get(Calendar.DAY_OF_YEAR)
+
+        if (isYesterday) return "Kemarin"
+
+        val sdf = SimpleDateFormat("dd MMMM yyyy", Locale("id", "ID"))
+        return sdf.format(Date(timestamp))
     }
 }

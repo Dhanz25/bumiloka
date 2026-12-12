@@ -1,65 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F8FAF8">
+    android:fitsSystemWindows="true"
+    android:background="#F8F9FA">
 
     <com.google.android.material.appbar.AppBarLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/dark_green"
+        android:background="#F8F9FA"
         app:elevation="0dp">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            app:title="Konfigurasi Kuis"
-            app:titleCentered="true"
-            app:titleTextColor="@color/white"
             app:navigationIcon="@drawable/ic_back_arrow"
-            app:navigationIconTint="@color/white" />
+            app:navigationIconTint="#1B5E20"
+            app:titleTextColor="#1B5E20"
+            app:title="Konfigurasi Kuis" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingHorizontal="24dp"
-            android:paddingBottom="48dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Lengkapi Data"
-                android:textSize="28sp"
-                android:textStyle="bold"
-                android:textColor="@color/white" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Hubungkan kuis dengan materi edukasi yang sesuai."
-                android:textSize="14sp"
-                android:textColor="#E0E0E0"
-                android:layout_marginTop="4dp"/>
-        </LinearLayout>
     </com.google.android.material.appbar.AppBarLayout>
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:fillViewport="true"
-        android:layout_marginTop="-32dp"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="20dp"
+            android:padding="20dp"
             android:paddingBottom="120dp">
 
             <com.google.android.material.card.MaterialCardView
@@ -104,7 +79,8 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="match_parent"
                                 android:scaleType="centerCrop"
-                                android:src="@drawable/img_lingkungan" />
+                                android:src="@drawable/img_lingkungan"
+                                android:contentDescription="Preview Sampul Kuis" />
                         </com.google.android.material.card.MaterialCardView>
 
                         <Button

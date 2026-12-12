@@ -65,9 +65,18 @@ class DashboardAdminFragment : Fragment() {
             navigateTo(StatistikFragment())
         }
 
+        binding.cardLevel.setOnClickListener {
+            navigateTo(LevelAdminFragment())
+        }
+
         binding.btnLogout.setOnClickListener {
             showLogoutDialog()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.fetchStatistik()
     }
 
     private fun observeViewModel() {
@@ -77,6 +86,13 @@ class DashboardAdminFragment : Fragment() {
             binding.tvCountTantangan.text = "${stats["tantangan"] ?: 0} Tantangan"
             binding.tvCountBadge.text = "${stats["badges"] ?: 0} Lencana"
             binding.tvCountTantanganBonus.text = "${stats["bonus_tantangan"] ?: 0} Bonus"
+
+            val firebaseLevels = stats["levels"] ?: 0L
+            val ctx = context
+            val localCustomCount = if (ctx != null) com.faiz.bumiloka.LevelHelper.getLocalCustomLevels(ctx).size else 0
+            val totalLevels = if (firebaseLevels > 0) firebaseLevels else (3 + localCustomCount).toLong()
+
+            binding.tvCountLevel.text = "$totalLevels Level"
         }
     }
 

@@ -20,7 +20,8 @@ object AppResetHelper {
             "misiTercapai" to 0,
             "totalLencana" to 0,
             "lencana_dimiliki" to null,
-            "tantangan_bonus_selesai" to null
+            "tantangan_bonus_selesai" to null,
+            "riwayat_aktivitas" to null
         )
 
         dbRef.updateChildren(updates).addOnCompleteListener { task ->
@@ -47,7 +48,8 @@ object AppResetHelper {
             "MISI_${userId}_LEVEL_1",
             "MISI_${userId}_LEVEL_2",
             "MISI_${userId}_LEVEL_3",
-            "AKTIVITAS_PREF",
+            "AKTIVITAS_PREF_$userId",
+            "AKTIVITAS_PREF_guest",
             "BumilokaPrefs",
             "KUIS_$userId",
             "APP",

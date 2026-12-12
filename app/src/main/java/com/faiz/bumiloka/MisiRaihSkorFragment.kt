@@ -4,7 +4,6 @@ import android.app.AlertDialog
 import android.content.Context
 import android.os.Bundle
 import android.view.View
-import android.view.animation.AnimationUtils
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
@@ -31,16 +30,16 @@ class MisiRaihSkorFragment : Fragment(R.layout.fragment_misi_raih_skor) {
             if (!isAdded) return@getCurrentLevel
 
             val prefKuis = requireActivity().getSharedPreferences("KUIS_${userId}_LEVEL_$currentLevel", Context.MODE_PRIVATE)
-            
+
             val temaMisi = when(currentLevel) {
                 1 -> "Hemat Air"
                 2 -> "Kelola Ekosistem"
                 3 -> "Pelestarian Alam"
                 else -> "Lingkungan"
             }
-            
+
             tvDesc?.text = "Dapatkan skor minimal 75 pada Kuis 3 ($temaMisi) di Level $currentLevel untuk menyelesaikan misi ini."
-            
+
             when(currentLevel) {
                 1 -> ivIcon?.setImageResource(R.drawable.img_air)
                 2 -> ivIcon?.setImageResource(R.drawable.img_sampah)
@@ -53,7 +52,7 @@ class MisiRaihSkorFragment : Fragment(R.layout.fragment_misi_raih_skor) {
 
                 if (currentNilai >= 75) {
                     TantanganStatusHelper.syncAllProgress(context, currentLevel, "QUIZ", "3", currentNilai)
-                    AktivitasManager.tambahAktivitas(requireContext(), "Menyelesaikan Misi Skor Tinggi Level $currentLevel", "Misi", 40)
+                    AktivitasManager.tambahAktivitas(requireContext(), "Menyelesaikan Misi Skor Tinggi Level $currentLevel", "MISI", 40)
                     showSuccessPopup()
                 } else {
                     val targetKuisId = (3 * (currentLevel - 1) + 3).toString()

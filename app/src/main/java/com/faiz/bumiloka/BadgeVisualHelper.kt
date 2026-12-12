@@ -17,7 +17,7 @@ object BadgeVisualHelper {
         // 1. Warna Hijau Solid (Sesuai Gaya Admin BumiLoka)
         val bgColor = Color.parseColor("#38761D") 
 
-        // 2. Gambar Kotak Rounded (Sedikit lebih kotak sesuai gambar request)
+        // 2. Gambar Kotak Rounded
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = bgColor
             style = Paint.Style.FILL
@@ -25,26 +25,34 @@ object BadgeVisualHelper {
         val rect = RectF(30f, 30f, size - 30f, size - 30f)
         canvas.drawRoundRect(rect, 80f, 80f, bgPaint)
 
-        // 3. Logika Inisial Huruf (Contoh: "Kesatria Hijau" -> "KH")
-        val cleanName = name.trim()
+        // 3. Abaikan kata "Lencana" atau "Badge" di awal agar inisial tidak selalu "LP"
+        var nameToProcess = name.trim()
+        if (nameToProcess.startsWith("Lencana ", ignoreCase = true)) {
+            nameToProcess = nameToProcess.substring("Lencana ".length).trim()
+        }
+        if (nameToProcess.startsWith("Badge ", ignoreCase = true)) {
+            nameToProcess = nameToProcess.substring("Badge ".length).trim()
+        }
+
+        // 4. Logika Inisial Huruf (Contoh: "Pengamat Bumi" -> "PB", "Pemula" -> "PE")
         val initial = when {
-            cleanName.isEmpty() -> "?"
-            cleanName.contains(" ") -> {
-                val words = cleanName.split("\\s+".toRegex())
+            nameToProcess.isEmpty() -> "?"
+            nameToProcess.contains(" ") -> {
+                val words = nameToProcess.split("\\s+".toRegex())
                 if (words.size >= 2) {
                     (words[0].take(1) + words[1].take(1)).uppercase()
                 } else {
                     words[0].take(2).uppercase()
                 }
             }
-            cleanName.length >= 2 -> cleanName.take(2).uppercase()
-            else -> cleanName.uppercase()
+            nameToProcess.length >= 2 -> nameToProcess.take(2).uppercase()
+            else -> nameToProcess.uppercase()
         }
 
-        // 4. Lukis Huruf Putih Tebal di Tengah
+        // 5. Lukis Huruf Putih Tebal di Tengah
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = size * 0.45f
+            textSize = size * 0.42f
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }

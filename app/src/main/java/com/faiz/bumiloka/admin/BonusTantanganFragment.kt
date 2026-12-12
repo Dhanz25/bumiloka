@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.faiz.bumiloka.R
 import com.faiz.bumiloka.adapters.BonusTantanganAdapter
 import com.faiz.bumiloka.model.BonusChallengeModel
+import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 
 class BonusTantanganFragment : Fragment() {
@@ -28,6 +29,10 @@ class BonusTantanganFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View? {
         val view = inflater.inflate(R.layout.fragment_bonus_tantangan, container, false)
+
+        view.findViewById<MaterialToolbar>(R.id.toolbar)?.setNavigationOnClickListener {
+            parentFragmentManager.popBackStack()
+        }
 
         tvEmpty = view.findViewById(R.id.tv_empty)
         recyclerView = view.findViewById(R.id.rv_bonus_tantangan)
@@ -46,6 +51,11 @@ class BonusTantanganFragment : Fragment() {
 
         observeViewModel()
         viewModel.fetchBonusTantangan()
+
+        // Otomatis jalankan seeder jika belum ada data tantangan bonus di sistem
+        com.faiz.bumiloka.data.BonusChallengeDataSeeder.seedAllBonusChallenges { _, _ ->
+            viewModel.fetchBonusTantangan()
+        }
 
         return view
     }
@@ -84,6 +94,11 @@ class BonusTantanganFragment : Fragment() {
                     putString("judul", it.judul)
                     putString("deskripsi", it.deskripsi)
                     putBoolean("aktif", it.aktif)
+                    putString("badgeId", it.badgeId)
+                    putString("type", it.type)
+                    putInt("targetDays", it.targetDays)
+                    putString("quizId", it.quizId)
+                    putString("materiId", it.materiId)
                 }
             }
         }

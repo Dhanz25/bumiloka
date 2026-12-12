@@ -11,5 +11,6 @@ data class NotificationEntity(
     val body: String,
     val timestamp: Long,
     val isRead: Boolean = false,
-    val category: String = "Sistem" // Kategori: Reward, Aktivitas, Sistem
+    val category: String = "Sistem", // Kategori: Reward, Aktivitas, Sistem
+    val userId: String = "guest" // Tambahkan userId untuk personalisasi notifikasi
 )

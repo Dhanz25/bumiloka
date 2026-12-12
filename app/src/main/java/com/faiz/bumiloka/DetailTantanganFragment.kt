@@ -3,10 +3,10 @@ package com.faiz.bumiloka
 import android.content.Context
 import android.os.Bundle
 import android.util.Base64
-import android.util.Log
 import android.view.View
 import android.widget.*
-import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import com.bumptech.glide.Glide
 import com.faiz.bumiloka.model.Tantangan
@@ -20,7 +20,7 @@ class DetailTantanganFragment : Fragment(R.layout.fragment_detailtantangan) {
     private lateinit var btnSelesai: Button
     private lateinit var tvProgressUtama: TextView
     private lateinit var progressBarUtama: ProgressBar
-    
+
     private lateinit var cardMateri: View
     private lateinit var tvProgressMateri: TextView
     private lateinit var progressBarMateri: ProgressBar
@@ -45,11 +45,20 @@ class DetailTantanganFragment : Fragment(R.layout.fragment_detailtantangan) {
         super.onViewCreated(view, savedInstanceState)
         activity?.findViewById<View>(R.id.bottom_navigation)?.visibility = View.GONE
 
+        val header = view.findViewById<View>(R.id.header)
+        header?.let {
+            ViewCompat.setOnApplyWindowInsetsListener(it) { v, insets ->
+                val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+                v.setPadding(v.paddingLeft, systemBars.top, v.paddingRight, v.paddingBottom)
+                insets
+            }
+        }
+
         initViews(view)
         setupData()
         loadProgress()
 
-        view.findViewById<ImageButton>(R.id.btnBack).setOnClickListener {
+        view.findViewById<ImageButton>(R.id.btnBack)?.setOnClickListener {
             parentFragmentManager.popBackStack()
         }
     }
@@ -84,15 +93,16 @@ class DetailTantanganFragment : Fragment(R.layout.fragment_detailtantangan) {
             type = it.getString("type", "SINGLE")
             targetCount = it.getInt("targetCount", 1)
             userLevel = it.getInt("level", 1)
-            
-            view?.findViewById<TextView>(R.id.tv_judul_header_tantangan)?.text = it.getString("judul")
-            tvJudul.text = it.getString("judul")
+
+            val headerJudul = it.getString("judul") ?: "Detail Tantangan"
+            view?.findViewById<TextView>(R.id.tv_judul_header_tantangan)?.text = headerJudul
+            tvJudul.text = headerJudul
             tvDeskripsi.text = it.getString("deskripsi")
-            
+
             val img = it.getString("imageUrl") ?: ""
             if (img.isNotEmpty()) {
                 if (img.length > 100 || img.startsWith("http")) {
-                    val source = if (img.length > 100 && !img.startsWith("http")) 
+                    val source = if (img.length > 100 && !img.startsWith("http"))
                         Base64.decode(img, Base64.DEFAULT) else img
                     Glide.with(this).load(source).placeholder(R.drawable.tantangan1).into(ivThumbnail)
                 } else {
@@ -149,16 +159,57 @@ class DetailTantanganFragment : Fragment(R.layout.fragment_detailtantangan) {
         val ctx = context ?: return
         val userId = FirebaseAuth.getInstance().currentUser?.uid ?: "guest"
         val tantanganPref = ctx.getSharedPreferences("TANTANGAN_STATUS_$userId", Context.MODE_PRIVATE)
-        val kuisPref = ctx.getSharedPreferences("KUIS_${userId}_LEVEL_$userLevel", Context.MODE_PRIVATE)
-        
-        var totalProgress = 0
+
         val isSelesai = challengeId?.let { TantanganStatusHelper.isTantanganSelesai(ctx, it) } ?: false
 
+        val matDone = materiId.isNullOrEmpty() || (materiId != null && tantanganPref.getBoolean("materi_${materiId}_selesai", false))
+        val quizDone = quizId.isNullOrEmpty() || (quizId != null && tantanganPref.getBoolean("quiz_${quizId}_selesai", false))
+
+        if (materiId.isNullOrEmpty()) {
+            tvProgressMateri.text = "Materi tidak diperlukan"
+            progressBarMateri.progress = 100
+        } else if (matDone) {
+            tvProgressMateri.text = "1/1 Materi selesai ✓"
+            progressBarMateri.progress = 100
+            btnMulaiMateri.text = "Materi Selesai ✓"
+            btnMulaiMateri.isEnabled = true
+        } else {
+            tvProgressMateri.text = "0/1 Materi selesai"
+            progressBarMateri.progress = 0
+            btnMulaiMateri.text = "Pelajari Materi"
+            btnMulaiMateri.isEnabled = true
+        }
+
+        if (quizId.isNullOrEmpty()) {
+            tvProgressKuis.text = "Kuis tidak diperlukan"
+            progressBarKuis.progress = 100
+        } else if (quizDone) {
+            tvProgressKuis.text = "1/1 Kuis selesai ✓"
+            progressBarKuis.progress = 100
+            btnMulaiKuis.text = "Kuis Selesai ✓"
+            btnMulaiKuis.isEnabled = true
+        } else {
+            tvProgressKuis.text = "0/1 Kuis selesai"
+            progressBarKuis.progress = 0
+            btnMulaiKuis.text = "Kerjakan Kuis"
+            btnMulaiKuis.isEnabled = true
+        }
+
+        var totalProgress = 0
         if (isSelesai) {
             totalProgress = 100
         } else {
-            // Logika hitung progress... (disederhanakan untuk stabilitas)
-            totalProgress = 0 
+            var totalTasks = 0
+            var completedTasks = 0
+            if (!materiId.isNullOrEmpty()) {
+                totalTasks++
+                if (matDone) completedTasks++
+            }
+            if (!quizId.isNullOrEmpty()) {
+                totalTasks++
+                if (quizDone) completedTasks++
+            }
+            totalProgress = if (totalTasks > 0) (completedTasks * 100) / totalTasks else 0
         }
 
         tvProgressUtama.text = "Progress $totalProgress%"
@@ -167,20 +218,32 @@ class DetailTantanganFragment : Fragment(R.layout.fragment_detailtantangan) {
         if (isSelesai) {
             btnSelesai.text = "Tantangan Selesai ✓"
             btnSelesai.isEnabled = false
+            btnSelesai.alpha = 0.8f
         } else if (totalProgress >= 100) {
             btnSelesai.isEnabled = true
+            btnSelesai.alpha = 1.0f
+            btnSelesai.text = "Klaim & Selesaikan Tantangan"
             btnSelesai.setOnClickListener {
                 challengeId?.let { id ->
-                    TantanganStatusHelper.setTantanganSelesai(ctx, id, materiId ?: "", quizId ?: "", 100)
+                    TantanganStatusHelper.setTantanganSelesai(ctx, id, materiId ?: "", quizId ?: "", 100, tvJudul.text.toString())
+                    if (!badgeId.isNullOrEmpty()) {
+                        BadgeHelper.tambahBadge(ctx, badgeId!!, true)
+                    }
+                    Toast.makeText(ctx, "Tantangan Berhasil Diselesaikan! 🎉", Toast.LENGTH_SHORT).show()
                     loadProgress()
                 }
             }
+        } else {
+            btnSelesai.isEnabled = false
+            btnSelesai.alpha = 0.5f
+            btnSelesai.text = "Selesaikan Tugas Dulu ($totalProgress%)"
         }
     }
 
     override fun onResume() {
         super.onResume()
         activity?.findViewById<View>(R.id.bottom_navigation)?.visibility = View.GONE
+        loadProgress()
     }
 
     companion object {

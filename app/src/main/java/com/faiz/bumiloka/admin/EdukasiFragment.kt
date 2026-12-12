@@ -22,6 +22,8 @@ class EdukasiFragment : Fragment() {
     private val viewModel: AdminViewModel by viewModels()
     private lateinit var adapter: AdminEdukasiAdapter
     private var fullList = listOf<Edukasi>()
+    private var currentQuery = ""
+    private var currentLevel = 0 // 0 means all levels
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -33,8 +35,12 @@ class EdukasiFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        binding.toolbar.setNavigationOnClickListener { parentFragmentManager.popBackStack() }
+
         setupRecyclerView()
         setupSearchView()
+        setupChipGroup()
         observeViewModel()
 
         binding.fabAdd.setOnClickListener {
@@ -58,17 +64,55 @@ class EdukasiFragment : Fragment() {
         binding.searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean = false
             override fun onQueryTextChange(newText: String?): Boolean {
-                filterList(newText)
+                currentQuery = newText.orEmpty()
+                filterList()
                 return true
             }
         })
     }
 
-    private fun filterList(query: String?) {
-        val filtered = if (query.isNullOrBlank()) {
-            fullList
-        } else {
-            fullList.filter { it.title.contains(query, ignoreCase = true) }
+    private fun setupChipGroup() {
+        val ctx = context ?: return
+        com.faiz.bumiloka.LevelHelper.getAllLevels(ctx) { levelList ->
+            if (!isAdded) return@getAllLevels
+
+            val chipGroup = binding.chipGroupLevel
+            for (i in chipGroup.childCount - 1 downTo 0) {
+                val view = chipGroup.getChildAt(i)
+                if (view.id != R.id.chip_all) {
+                    chipGroup.removeView(view)
+                }
+            }
+
+            for (levelObj in levelList) {
+                val chip = com.google.android.material.chip.Chip(android.view.ContextThemeWrapper(requireContext(), com.google.android.material.R.style.Widget_Material3_Chip_Filter)).apply {
+                    id = View.generateViewId()
+                    text = "Level ${levelObj.level}"
+                    tag = levelObj.level
+                    isCheckable = true
+                    isClickable = true
+                }
+                chipGroup.addView(chip)
+            }
+
+            chipGroup.setOnCheckedStateChangeListener { group, checkedIds ->
+                val checkedId = checkedIds.firstOrNull() ?: R.id.chip_all
+                if (checkedId == R.id.chip_all) {
+                    currentLevel = 0
+                } else {
+                    val checkedChip = group.findViewById<com.google.android.material.chip.Chip>(checkedId)
+                    currentLevel = (checkedChip?.tag as? Int) ?: 0
+                }
+                filterList()
+            }
+        }
+    }
+
+    private fun filterList() {
+        val filtered = fullList.filter { edukasi ->
+            val matchesQuery = currentQuery.isBlank() || edukasi.title.contains(currentQuery, ignoreCase = true)
+            val matchesLevel = currentLevel == 0 || edukasi.level == currentLevel
+            matchesQuery && matchesLevel
         }
         adapter.submitList(filtered)
         binding.tvEmpty.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
@@ -77,7 +121,7 @@ class EdukasiFragment : Fragment() {
     private fun observeViewModel() {
         viewModel.edukasiList.observe(viewLifecycleOwner) { list ->
             fullList = list.sortedByDescending { it.createdAt }
-            filterList(binding.searchView.query.toString())
+            filterList()
         }
     }
 
@@ -129,7 +173,6 @@ class EdukasiFragment : Fragment() {
                     putString("description", it.description)
                     putString("imageUrl", it.imageUrl)
                     
-                    // Gunakan field seksi baru, fallback ke field lama jika kosong
                     putString("section1Title", it.section1Title.ifEmpty { it.isiTitle })
                     putString("section1Content", it.section1Content.ifEmpty { it.content })
                     putString("section2Title", it.section2Title.ifEmpty { it.pentingTitle })

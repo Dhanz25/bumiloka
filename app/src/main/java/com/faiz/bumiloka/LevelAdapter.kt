@@ -1,5 +1,7 @@
 package com.faiz.bumiloka
 
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -30,28 +32,44 @@ class LevelAdapter(
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val item = list[position]
+        val theme = LevelVisualHelper.getTheme(item.level)
+
         holder.tvNumber.text = "Level ${item.level}"
-        holder.tvTitle.text = item.title
+        val reqText = LevelHelper.getPointRequirementText(item.level)
+        if (item.level <= 1) {
+            holder.tvTitle.text = item.title
+        } else {
+            holder.tvTitle.text = "${item.title}\n$reqText"
+        }
+
+        // Set ikon sesuai level
+        holder.ivIcon.setImageResource(theme.iconRes)
+
+        val accentColor = Color.parseColor(theme.accentColorHex)
 
         if (item.isUnlocked) {
             holder.ivLock.visibility = View.GONE
             holder.card.alpha = 1.0f
             holder.card.isEnabled = true
-            
+            holder.ivIcon.imageTintList = ColorStateList.valueOf(accentColor)
+
             if (item.isActive) {
                 holder.tvActive.visibility = View.VISIBLE
-                holder.card.strokeColor = ContextCompat.getColor(holder.itemView.context, R.color.nav_active)
-                holder.card.setCardBackgroundColor(ContextCompat.getColor(holder.itemView.context, R.color.home_background))
+                holder.card.strokeColor = accentColor
+                holder.card.strokeWidth = 6
+                holder.card.setCardBackgroundColor(Color.parseColor("#F4FFF3"))
             } else {
                 holder.tvActive.visibility = View.GONE
-                holder.card.strokeColor = ContextCompat.getColor(holder.itemView.context, android.R.color.transparent)
-                holder.card.setCardBackgroundColor(ContextCompat.getColor(holder.itemView.context, android.R.color.white))
+                holder.card.strokeColor = accentColor
+                holder.card.strokeWidth = 3
+                holder.card.setCardBackgroundColor(Color.WHITE)
             }
         } else {
             holder.ivLock.visibility = View.VISIBLE
             holder.ivLock.setImageResource(R.drawable.lock)
-            holder.card.alpha = 0.6f
-            holder.card.strokeColor = ContextCompat.getColor(holder.itemView.context, android.R.color.transparent)
+            holder.card.alpha = 0.5f
+            holder.card.strokeWidth = 0
+            holder.ivIcon.imageTintList = ColorStateList.valueOf(Color.GRAY)
             holder.card.setCardBackgroundColor(ContextCompat.getColor(holder.itemView.context, android.R.color.darker_gray))
             holder.tvActive.visibility = View.GONE
         }

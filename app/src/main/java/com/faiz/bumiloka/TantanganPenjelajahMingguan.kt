@@ -121,9 +121,7 @@ class TantanganPenjelajahMingguanFragment : Fragment(R.layout.fragment_tantangan
     }
 
     private fun cekSemuaSelesai() {
-
         if (isSemuaSelesai()) {
-
             val sudahSelesai =
                 pref().getBoolean(
                     "tantangan_selesai",
@@ -131,7 +129,6 @@ class TantanganPenjelajahMingguanFragment : Fragment(R.layout.fragment_tantangan
                 )
 
             if (!sudahSelesai) {
-
                 pref().edit()
                     .putBoolean(
                         "tantangan_selesai",
@@ -143,6 +140,12 @@ class TantanganPenjelajahMingguanFragment : Fragment(R.layout.fragment_tantangan
                     requireContext(),
                     "penjelajah_level1"
                 )
+                AktivitasManager.tambahAktivitas(
+                    requireContext(),
+                    "Menyelesaikan Tantangan Penjelajah Mingguan",
+                    "TANTANGAN",
+                    0
+                )
             }
 
             if (!isPopupShown()) {
@@ -150,12 +153,9 @@ class TantanganPenjelajahMingguanFragment : Fragment(R.layout.fragment_tantangan
                 showPopupSelesai()
             }
         }
-
     }
 
     private fun showPopupSelesai() {
-
-
         val dialogView = layoutInflater.inflate(R.layout.popup_tantanganselesai1, null)
         val tvJudul = dialogView.findViewById<TextView>(R.id.tvJudulPopup)
         val btnLanjut = dialogView.findViewById<Button>(R.id.btnLanjutPopup)

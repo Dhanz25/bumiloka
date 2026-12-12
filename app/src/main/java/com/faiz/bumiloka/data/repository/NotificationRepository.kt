@@ -5,15 +5,15 @@ import com.faiz.bumiloka.data.model.NotificationEntity
 import kotlinx.coroutines.flow.Flow
 
 class NotificationRepository(private val notificationDao: NotificationDao) {
-    val allNotifications: Flow<List<NotificationEntity>> = notificationDao.getAllNotifications()
-    val unreadCount: Flow<Int> = notificationDao.getUnreadCount()
+    fun getAllNotifications(userId: String): Flow<List<NotificationEntity>> = notificationDao.getAllNotifications(userId)
+    fun getUnreadCount(userId: String): Flow<Int> = notificationDao.getUnreadCount(userId)
 
-    fun getNotificationsByCategory(category: String): Flow<List<NotificationEntity>> = 
-        notificationDao.getNotificationsByCategory(category)
+    fun getNotificationsByCategory(userId: String, category: String): Flow<List<NotificationEntity>> = 
+        notificationDao.getNotificationsByCategory(userId, category)
 
     suspend fun insert(notification: NotificationEntity) = notificationDao.insertNotification(notification)
     suspend fun markAsRead(id: Int) = notificationDao.markAsRead(id)
-    suspend fun markAllAsRead() = notificationDao.markAllAsRead()
+    suspend fun markAllAsRead(userId: String) = notificationDao.markAllAsRead(userId)
     suspend fun delete(notification: NotificationEntity) = notificationDao.deleteNotification(notification)
-    suspend fun clearAll() = notificationDao.deleteAllNotifications()
+    suspend fun clearAll(userId: String) = notificationDao.deleteAllNotifications(userId)
 }

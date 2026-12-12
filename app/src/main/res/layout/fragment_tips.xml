@@ -318,7 +318,7 @@
                 android:layout_marginTop="12dp"
                 android:gravity="center"
                 android:lineSpacingMultiplier="1.2"
-                android:text="Selesaikan kuis untuk membuka tips bermanfaat ini."
+                android:text="Selesaikan 3 kuis di setiap level dengan nilai 100 untuk membuka tips bermanfaat ini."
                 android:textColor="@color/text_subtitle"
                 android:textSize="15sp" />
         </LinearLayout>

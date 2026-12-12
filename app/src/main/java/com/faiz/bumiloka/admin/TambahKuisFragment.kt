@@ -141,7 +141,8 @@ class TambahKuisFragment : Fragment() {
                         }
                     }
 
-                    val adapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, titles)
+                    val ctx = context ?: return
+                    val adapter = ArrayAdapter(ctx, android.R.layout.simple_dropdown_item_1line, titles)
                     binding.spinnerEdukasi.setAdapter(adapter)
                     
                     if (selectedEdukasiId.isNotEmpty()) {
@@ -194,11 +195,21 @@ class TambahKuisFragment : Fragment() {
     }
 
     private fun setupLevelSpinner() {
-        val levels = arrayOf("1", "2", "3")
-        val adapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, levels)
-        binding.spinnerLevel.setAdapter(adapter)
-        if (editId == null) {
-            binding.spinnerLevel.setText("1", false)
+        val ctx = context ?: return
+        com.faiz.bumiloka.LevelHelper.getAllLevels(ctx) { levelList ->
+            if (!isAdded) return@getAllLevels
+            val titles = levelList.map { "Level ${it.level}${if (it.title.isNotEmpty()) " - ${it.title}" else ""}" }
+            val adapter = ArrayAdapter(ctx, android.R.layout.simple_dropdown_item_1line, titles)
+            binding.spinnerLevel.setAdapter(adapter)
+
+            val currentLevel = if (editId != null) arguments?.getInt("level", 1) ?: 1 else 1
+            val match = levelList.find { it.level == currentLevel }
+            if (match != null) {
+                binding.spinnerLevel.setText("Level ${match.level}${if (match.title.isNotEmpty()) " - ${match.title}" else ""}", false)
+            } else if (levelList.isNotEmpty()) {
+                val first = levelList.first()
+                binding.spinnerLevel.setText("Level ${first.level}${if (first.title.isNotEmpty()) " - ${first.title}" else ""}", false)
+            }
         }
     }
 
@@ -260,7 +271,8 @@ class TambahKuisFragment : Fragment() {
         val judul = binding.etJudul.text.toString().trim()
         val deskripsi = binding.etDeskripsi.text.toString().trim()
         val poinReward = binding.etPoinReward.text.toString().trim().toIntOrNull() ?: 0
-        val level = binding.spinnerLevel.text.toString().toIntOrNull() ?: 1
+        val rawLevelStr = binding.spinnerLevel.text.toString().trim()
+        val level = Regex("""\d+""").find(rawLevelStr)?.value?.toIntOrNull() ?: 1
         val aktif = binding.switchAktif.isChecked
 
         if (judul.isEmpty() || deskripsi.isEmpty()) {

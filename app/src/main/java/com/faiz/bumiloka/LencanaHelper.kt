@@ -1,41 +1,22 @@
 package com.faiz.bumiloka
 
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.database.FirebaseDatabase
+import android.content.Context
 
 object LencanaHelper {
 
+    fun tambahLencana(context: Context, namaLencana: String) {
+        BadgeHelper.tambahBadge(context, namaLencana, showPopup = true)
+    }
+
     fun tambahLencana(namaLencana: String) {
+        val userId = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val db = com.google.firebase.database.FirebaseDatabase.getInstance().reference
+            .child("users").child(userId)
 
-        val userId = FirebaseAuth.getInstance().currentUser?.uid ?: return
-
-        val db = FirebaseDatabase.getInstance()
-            .reference
-            .child("users")
-            .child(userId)
-
-        db.child("lencana")
-            .child(namaLencana)
-            .get()
-            .addOnSuccessListener { snapshot ->
-
-                // jika sudah pernah dapat
-                if (snapshot.exists()) return@addOnSuccessListener
-
-                db.child("lencana")
-                    .child(namaLencana)
-                    .setValue(true)
-
-                db.child("totalLencana")
-                    .get()
-                    .addOnSuccessListener {
-
-                        val total =
-                            it.getValue(Int::class.java) ?: 0
-
-                        db.child("totalLencana")
-                            .setValue(total + 1)
-                    }
-            }
+        db.child("lencana").child(namaLencana).get().addOnSuccessListener { snapshot ->
+            if (snapshot.exists()) return@addOnSuccessListener
+            db.child("lencana").child(namaLencana).setValue(true)
+            db.child("badges_earned").child(namaLencana).setValue(true)
+        }
     }
 }

@@ -14,6 +14,8 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.*
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import com.faiz.bumiloka.model.Edukasi
 import com.google.android.material.appbar.MaterialToolbar
@@ -26,12 +28,13 @@ class MateriFragment : Fragment() {
 
     private var edukasiId: String? = null
     private var linkedKuisId: String? = null
+    private var materiTitle: String = ""
     private var isTantanganBonus = false
     private var challengeId = ""
     private var quizIdFromTantangan = ""
     private var badgeIdFromTantangan = ""
     private var levelMateri = 1
-    
+
     private lateinit var btnMulaiKuis: Button
     private var countDownTimer: CountDownTimer? = null
     private var hasBeenPromptedToRead = false
@@ -56,7 +59,7 @@ class MateriFragment : Fragment() {
             return newInstance(materiId, 1)
         }
 
-        @JvmStatic 
+        @JvmStatic
         fun newInstanceLegacy(materiId: Int): MateriFragment {
             val fragment = MateriFragment()
             val args = Bundle()
@@ -73,20 +76,28 @@ class MateriFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        // ✅ Tangani status bar agar tidak menutupi toolbar
+        val appBar = view.findViewById<View>(R.id.appBarLayout)
+        ViewCompat.setOnApplyWindowInsetsListener(appBar) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(0, systemBars.top, 0, 0)
+            insets
+        }
+
         val toolbar = view.findViewById<MaterialToolbar>(R.id.toolbar)
         btnMulaiKuis = view.findViewById(R.id.btnMulaiKuis)
-        
+
         toolbar.setNavigationOnClickListener { if (isAdded) parentFragmentManager.popBackStack() }
 
         arguments?.let {
             edukasiId = it.getString(ARG_EDUKASI_ID)
             levelMateri = it.getInt(ARG_LEVEL, 1)
-            
+
             challengeId = it.getString("challenge_id") ?: ""
             quizIdFromTantangan = it.getString("quiz_id", "")
             badgeIdFromTantangan = it.getString("badge_id", "")
             isTantanganBonus = it.getBoolean("IS_TANTANGAN_BONUS", false)
-            
+
             if (quizIdFromTantangan.isNotEmpty()) {
                 linkedKuisId = quizIdFromTantangan
             }
@@ -117,11 +128,10 @@ class MateriFragment : Fragment() {
         if (!isAdded) return
         val userId = FirebaseAuth.getInstance().currentUser?.uid ?: "guest"
         val prefKuis = requireActivity().getSharedPreferences("KUIS_${userId}_LEVEL_$levelMateri", Context.MODE_PRIVATE)
-        
-        // Pengecekan status kuis yang lebih kuat
+
         val isSelesai = if (linkedKuisId != null) {
-            prefKuis.getBoolean("kuis_${linkedKuisId}_selesai", false) || 
-            (challengeId.isNotEmpty() && TantanganStatusHelper.isTantanganSelesai(requireContext(), challengeId))
+            prefKuis.getBoolean("kuis_${linkedKuisId}_selesai", false) ||
+                (challengeId.isNotEmpty() && TantanganStatusHelper.isTantanganSelesai(requireContext(), challengeId))
         } else {
             prefKuis.getBoolean("quiz1_selesai", false) || prefKuis.getBoolean("materi1_selesai", false)
         }
@@ -157,7 +167,7 @@ class MateriFragment : Fragment() {
 
         dialogView.findViewById<TextView>(R.id.tvTitle).text = title
         dialogView.findViewById<TextView>(R.id.tvMessage).text = message
-        
+
         val btnAction = dialogView.findViewById<Button>(R.id.btnMulai)
         val btnBatal = dialogView.findViewById<Button>(R.id.btnBatal)
         val btnClose = dialogView.findViewById<ImageButton>(R.id.btnClose)
@@ -201,7 +211,7 @@ class MateriFragment : Fragment() {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             attributes.gravity = Gravity.TOP
             setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
-            attributes.y = 50 
+            attributes.y = 50
         }
         dialog.show()
     }
@@ -210,7 +220,10 @@ class MateriFragment : Fragment() {
         if (!isAdded) return
         val mId = edukasiId ?: "-1"
         TantanganStatusHelper.syncAllProgress(requireContext(), levelMateri, "MATERI", mId)
-        
+
+        val labelMateri = if (materiTitle.isNotEmpty()) "Membaca Materi: $materiTitle" else "Membaca Materi Edukasi"
+        AktivitasManager.tambahAktivitas(requireContext(), labelMateri, "MATERI", 0)
+
         if (isTantanganBonus && challengeId.isNotEmpty()) {
             BonusChallengeRepository.updateMateriDone(challengeId)
         }
@@ -221,7 +234,7 @@ class MateriFragment : Fragment() {
             "3" -> QuizSoal3Fragment.newInstance(levelMateri)
             else -> QuizSoalFragment.newInstance(finalQuizId, levelMateri)
         }
-        
+
         fragment.arguments = (fragment.arguments ?: Bundle()).apply {
             putBoolean("IS_TANTANGAN_BONUS", isTantanganBonus)
             putString("challenge_id", challengeId)
@@ -230,8 +243,11 @@ class MateriFragment : Fragment() {
             putString("materi_id", edukasiId)
             putInt("LEVEL", levelMateri)
             putString("KUIS_ID", finalQuizId)
+            if (materiTitle.isNotEmpty()) {
+                putString("KUIS_JUDUL", "Kuis $materiTitle")
+            }
         }
-        
+
         parentFragmentManager.beginTransaction().replace(R.id.fragment_container, fragment).addToBackStack(null).commit()
     }
 
@@ -262,10 +278,11 @@ class MateriFragment : Fragment() {
     }
 
     private fun displayMateri(edukasi: Edukasi) {
+        materiTitle = edukasi.title
         val v = view ?: return
         v.findViewById<TextView>(R.id.tvJudulUtama).text = edukasi.title
         v.findViewById<MaterialToolbar>(R.id.toolbar).title = "Materi : ${edukasi.title}"
-        
+
         v.findViewById<TextView>(R.id.tvIsiTitle).text = edukasi.section1Title
         v.findViewById<TextView>(R.id.tvIsiMateri).text = edukasi.section1Content
         v.findViewById<TextView>(R.id.tvPentingTitle).text = edukasi.section2Title
@@ -276,7 +293,7 @@ class MateriFragment : Fragment() {
         val imgMateri = v.findViewById<ImageView>(R.id.imgMateri)
         if (edukasi.imageUrl.isNotEmpty()) {
             if (edukasi.imageUrl.length > 100 || edukasi.imageUrl.startsWith("http")) {
-                val source = if (edukasi.imageUrl.length > 100 && !edukasi.imageUrl.startsWith("http")) 
+                val source = if (edukasi.imageUrl.length > 100 && !edukasi.imageUrl.startsWith("http"))
                     android.util.Base64.decode(edukasi.imageUrl, android.util.Base64.DEFAULT) else edukasi.imageUrl
                 Glide.with(this).load(source).placeholder(R.drawable.img_lingkungan).into(imgMateri)
             } else {

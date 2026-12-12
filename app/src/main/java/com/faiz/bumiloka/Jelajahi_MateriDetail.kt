@@ -20,6 +20,7 @@ import com.google.firebase.database.ValueEventListener
 class Jelajahi_MateriDetail : Fragment(R.layout.fragment_jelajahi_materi) {
 
     private var edukasiId: String? = null
+    private var edukasiTitle: String = ""
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -28,7 +29,7 @@ class Jelajahi_MateriDetail : Fragment(R.layout.fragment_jelajahi_materi) {
         val btnLanjut = view.findViewById<Button>(R.id.btnLanjut)
 
         edukasiId = arguments?.getString("id") ?: arguments?.getString("edukasi_id")
-        
+
         if (edukasiId != null) {
             loadData(edukasiId!!)
         }
@@ -54,8 +55,9 @@ class Jelajahi_MateriDetail : Fragment(R.layout.fragment_jelajahi_materi) {
     }
 
     private fun displayData(edukasi: Edukasi) {
+        edukasiTitle = edukasi.title
         val v = view ?: return
-        
+
         v.findViewById<TextView>(R.id.tvJudulUtama)?.text = edukasi.title
         v.findViewById<TextView>(R.id.tvDescription)?.text = if (edukasi.description.isNotEmpty()) edukasi.description else "Baca materi ini untuk menambah wawasanmu."
 
@@ -106,17 +108,19 @@ class Jelajahi_MateriDetail : Fragment(R.layout.fragment_jelajahi_materi) {
     private fun completeMission() {
         val ctx = requireContext()
         val id = edukasiId ?: ""
-        
+
         // Mengurangi poin dari 30 menjadi 10 agar tidak terlalu cepat naik level
-        AktivitasHelper.tambahPoint(ctx, 10, "Membaca Materi")
-        AktivitasHelper.tambahMisiSelesai(ctx)
+        AktivitasHelper.tambahPoint(ctx, 10, "Membaca Materi", recordActivity = false)
+        AktivitasHelper.tambahMisiSelesai(ctx, "Misi Membaca Materi", recordActivity = false)
+        val label = if (edukasiTitle.isNotEmpty()) "Menyelesaikan Misi Membaca: $edukasiTitle" else "Menyelesaikan Misi Membaca Materi"
+        AktivitasManager.tambahAktivitas(ctx, label, "MISI", 10)
 
         val userId = FirebaseAuth.getInstance().currentUser?.uid ?: "guest"
         LevelHelper.getCurrentLevel(ctx) { currentLevel ->
             TantanganStatusHelper.syncAllProgress(ctx, currentLevel, "MATERI", id)
             val prefMisi = requireActivity().getSharedPreferences("MISI_${userId}_LEVEL_$currentLevel", Context.MODE_PRIVATE)
             prefMisi.edit().putBoolean("misi1_selesai", true).apply()
-            
+
             // Membuka gembok level berikutnya tanpa mengubah level aktif
             UnlockLevelHelper.checkAndUnlockNextLevel(ctx, currentLevel)
             showSuccessPopup()

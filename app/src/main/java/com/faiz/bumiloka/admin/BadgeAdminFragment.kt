@@ -26,6 +26,10 @@ class BadgeAdminFragment : Fragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
         val view = inflater.inflate(R.layout.fragment_badge_admin, container, false)
+
+        view.findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar)?.setNavigationOnClickListener {
+            parentFragmentManager.popBackStack()
+        }
         
         rvBadge = view.findViewById(R.id.rv_badge)
         tvEmpty = view.findViewById(R.id.tv_empty_badge)

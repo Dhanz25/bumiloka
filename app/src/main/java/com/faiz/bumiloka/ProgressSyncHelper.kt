@@ -11,6 +11,8 @@ object ProgressSyncHelper {
         val userId = FirebaseAuth.getInstance().currentUser?.uid ?: return onComplete()
         val db = FirebaseDatabase.getInstance().reference.child("users").child(userId)
 
+        AktivitasManager.syncFromFirebase(context.applicationContext)
+
         // Ambil data progress dari Firebase
         db.child("progress_sync").get().addOnSuccessListener { snapshot ->
             if (snapshot.exists()) {
@@ -25,7 +27,7 @@ object ProgressSyncHelper {
                 snapshot.children.forEach { child ->
                     val key = child.key ?: ""
                     val value = child.value
-                    
+
                     when {
                         key.startsWith("KUIS_1_") -> if (value is Boolean) prefsKuis1.putBoolean(key.replace("KUIS_1_", ""), value) else if (value is Long) prefsKuis1.putInt(key.replace("KUIS_1_", ""), value.toInt())
                         key.startsWith("KUIS_2_") -> if (value is Boolean) prefsKuis2.putBoolean(key.replace("KUIS_2_", ""), value) else if (value is Long) prefsKuis2.putInt(key.replace("KUIS_2_", ""), value.toInt())
@@ -36,11 +38,11 @@ object ProgressSyncHelper {
                         key.startsWith("CHALLENGE_") -> if (value is Boolean) prefsTantangan.putBoolean(key.replace("CHALLENGE_", ""), value)
                     }
                 }
-                
+
                 prefsKuis1.apply(); prefsKuis2.apply(); prefsKuis3.apply()
                 prefsMisi1.apply(); prefsMisi2.apply(); prefsMisi3.apply()
                 prefsTantangan.apply()
-                
+
                 Log.d("SyncHelper", "Progress berhasil dipulihkan dari Firebase")
             }
             onComplete()
@@ -53,7 +55,7 @@ object ProgressSyncHelper {
     fun saveProgressToFirebase(userId: String, category: String, key: String, value: Any) {
         val db = FirebaseDatabase.getInstance().reference
             .child("users").child(userId).child("progress_sync")
-        
+
         db.child("${category}_${key}").setValue(value)
     }
 }

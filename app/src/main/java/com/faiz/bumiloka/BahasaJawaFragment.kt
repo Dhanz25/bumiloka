@@ -1,12 +1,13 @@
 package com.faiz.bumiloka
 
 import android.os.Bundle
-import android.util.Log
 import androidx.fragment.app.Fragment
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.faiz.bumiloka.adapters.MateriLingkunganAdapter
@@ -33,9 +34,8 @@ class BahasaJawaFragment : Fragment() {
     private lateinit var rvMateriLingkungan: RecyclerView
 
     private val db = FirebaseFirestore.getInstance()
-    private val hasilPerSoal = mutableListOf<Boolean>()
     private val listMateri = mutableListOf<MateriLingkunganJawa>()
-    
+
     private var nomorSoal = 1
     private val totalSoal = 10
     private var jumlahBenar = 0
@@ -48,9 +48,16 @@ class BahasaJawaFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        
+
+        // ✅ Tangani status bar agar tidak menutupi konten
+        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(0, systemBars.top, 0, 0)
+            insets
+        }
+
         MbahGuruFirestore.initialize(requireContext())
-        
+
         tvJudulMateri = view.findViewById(R.id.tvJudulMateri)
         layoutQuiz = view.findViewById(R.id.layoutQuiz)
         layoutMateri = view.findViewById(R.id.layoutMateri)
@@ -81,7 +88,7 @@ class BahasaJawaFragment : Fragment() {
             .get()
             .addOnSuccessListener { document ->
                 if (!isAdded || document == null) return@addOnSuccessListener
-                
+
                 tvSoal.text = document.getString("pertanyaan") ?: ""
                 rbA.text = document.getString("opsiA") ?: ""
                 rbB.text = document.getString("opsiB") ?: ""
@@ -141,6 +148,12 @@ class BahasaJawaFragment : Fragment() {
             if (uid != null) {
                 FirebaseDatabase.getInstance().reference.child("users").child(uid).child("bahasa_jawa_selesai").setValue(true)
             }
+            AktivitasManager.tambahAktivitas(
+                requireContext(),
+                "Menyelesaikan Kuis Bahasa Jawa (Skor: $skor/100)",
+                "KUIS",
+                0
+            )
             dialog.dismiss()
             layoutQuiz.visibility = View.GONE
             layoutMateri.visibility = View.VISIBLE

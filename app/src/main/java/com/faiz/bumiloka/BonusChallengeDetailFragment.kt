@@ -6,7 +6,6 @@ import android.widget.Button
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.faiz.bumiloka.data.BonusChallengeRepository
@@ -98,13 +97,18 @@ class BonusChallengeDetailFragment : Fragment(R.layout.fragment_bonus_challenge_
         } else if (progress.materiDone && progress.quizDone) {
             btnAction.text = "KLAIM HADIAH"
             btnAction.isEnabled = true
-            btnAction.setOnClickListener { 
-                // Gunakan BadgeHelper dengan popup
+            btnAction.setOnClickListener {
                 challenge?.let { c ->
                     BadgeHelper.tambahBadge(requireContext(), c.badgeId, true)
-                    AktivitasHelper.tambahPoint(requireContext(), 100, "Tantangan Bonus")
+                    AktivitasHelper.tambahPoint(requireContext(), 100, "Tantangan Bonus", recordActivity = false)
+                    AktivitasManager.tambahAktivitas(
+                        requireContext(),
+                        "Menyelesaikan Tantangan Bonus: ${c.judul}",
+                        "TANTANGAN",
+                        100
+                    )
                     BonusChallengeRepository.markAsCompleted(challengeId) {
-                        if (isAdded) updateUI() 
+                        if (isAdded) updateUI()
                     }
                 }
             }
@@ -126,7 +130,7 @@ class BonusChallengeDetailFragment : Fragment(R.layout.fragment_bonus_challenge_
             bundle.putString("badge_id", currentChallenge.badgeId)
             bundle.putString("materi_id", currentChallenge.materiId)
             fragment.arguments = bundle
-            
+
             parentFragmentManager.beginTransaction()
                 .replace(R.id.fragment_container, fragment)
                 .addToBackStack("BONUS_DETAIL")
@@ -144,7 +148,7 @@ class BonusChallengeDetailFragment : Fragment(R.layout.fragment_bonus_challenge_
                 "3" -> QuizSoal3Fragment()
                 else -> QuizSoalFragment.newInstance(quizId, level)
             }
-            
+
             val bundle = fragment.arguments ?: Bundle()
             bundle.putBoolean("IS_TANTANGAN_BONUS", true)
             bundle.putString("challenge_id", challengeId)

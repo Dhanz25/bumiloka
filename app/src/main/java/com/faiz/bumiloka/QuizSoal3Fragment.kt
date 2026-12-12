@@ -1,7 +1,6 @@
 package com.faiz.bumiloka
 
 import android.os.Bundle
-import android.util.Log
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
@@ -27,9 +26,9 @@ class QuizSoal3Fragment : Fragment(R.layout.fragment_quiz_soal3) {
     companion object {
         fun newInstance(level: Int = 1): QuizSoal3Fragment {
             return QuizSoal3Fragment().apply {
-                arguments = Bundle().apply { 
+                arguments = Bundle().apply {
                     putInt("LEVEL", level)
-                    putString("KUIS_ID", "3") 
+                    putString("KUIS_ID", "3")
                 }
             }
         }
@@ -66,7 +65,7 @@ class QuizSoal3Fragment : Fragment(R.layout.fragment_quiz_soal3) {
         )
 
         toolbar.setNavigationOnClickListener { parentFragmentManager.popBackStack() }
-        
+
         shuffledQuestions = questions.shuffled()
         loadQuestion()
 
@@ -114,17 +113,24 @@ class QuizSoal3Fragment : Fragment(R.layout.fragment_quiz_soal3) {
     private fun pindahKeHasil() {
         if (!isAdded) return
         val level = arguments?.getInt("LEVEL") ?: 1
+        val totalSoal = shuffledQuestions.size
+        val benar = skor / 10
+        val finalScore = if (totalSoal > 0) (benar.toDouble() / totalSoal * 100).toInt() else 0
+        
         val bundle = Bundle().apply {
-            putInt("BENAR", skor / 10)
-            putInt("SALAH", shuffledQuestions.size - (skor / 10))
-            putInt("SKOR", skor)
+            putInt("BENAR", benar)
+            putInt("SALAH", totalSoal - benar)
+            putInt("SKOR", finalScore)
             putString("KUIS_ID", "3")
+            putString("KUIS_JUDUL", arguments?.getString("KUIS_JUDUL") ?: "Kuis Hemat Air")
             putInt("LEVEL", level)
             putInt("POIN_REWARD", poinReward)
             putString("QUIZ_TYPE", "QUIZ3")
-            arguments?.let { 
+            arguments?.let {
                 putString("materi_id", it.getString("materi_id"))
                 putString("challenge_id", it.getString("challenge_id"))
+                putString("badge_id", it.getString("badge_id"))
+                putBoolean("IS_TANTANGAN_BONUS", it.getBoolean("IS_TANTANGAN_BONUS", false))
                 putBoolean("DARI_MISI", it.getBoolean("DARI_MISI", false))
             }
         }

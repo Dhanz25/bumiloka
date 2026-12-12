@@ -15,6 +15,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import com.faiz.bumiloka.model.BonusChallengeModel
 import com.faiz.bumiloka.ui.login.LoginActivity
@@ -63,11 +65,19 @@ class HomeFragment : Fragment() {
         super.onResume()
         activity?.findViewById<View>(R.id.bottom_navigation)?.visibility = View.VISIBLE
         loadProgressFirebase()
+        view?.let { tampilkanRekomendasiHarian(it) }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         activity?.findViewById<View>(R.id.bottom_navigation)?.visibility = View.VISIBLE
+
+        // Menangani status bar agar konten tidak terpotong (Mencegah mepet ke atas)
+        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(0, systemBars.top, 0, 0)
+            insets
+        }
 
         pbProgress = view.findViewById(R.id.pbTargetProgress)
         tvProgress = view.findViewById(R.id.tvProgressPercentage)
@@ -164,54 +174,56 @@ class HomeFragment : Fragment() {
         val userId = auth.currentUser?.uid ?: return
         LevelHelper.getCurrentLevel(ctx) { level ->
             if (!isAdded) return@getCurrentLevel
-            when(level) {
-                1 -> {
-                    rlLevelBackground.setBackgroundResource(R.drawable.bg_level1)
-                    ivOrnamen1.setImageResource(R.drawable.ic_leaf)
-                    ivOrnamen2.setImageResource(R.drawable.ic_eco)
-                    pbProgress.progressTintList = ColorStateList.valueOf(Color.parseColor("#00E676"))
-                }
-                2 -> {
-                    rlLevelBackground.setBackgroundResource(R.drawable.bg_level2)
-                    ivOrnamen1.setImageResource(R.drawable.ic_water)
-                    ivOrnamen2.setImageResource(R.drawable.ic_bolt)
-                    pbProgress.progressTintList = ColorStateList.valueOf(Color.parseColor("#448AFF"))
-                }
-                3 -> {
-                    rlLevelBackground.setBackgroundResource(R.drawable.bg_level3)
-                    ivOrnamen1.setImageResource(R.drawable.ic_trophy)
-                    ivOrnamen2.setImageResource(R.drawable.ic_medal)
-                    pbProgress.progressTintList = ColorStateList.valueOf(Color.parseColor("#FFD600"))
-                }
-            }
+            val theme = LevelVisualHelper.getTheme(level)
+            rlLevelBackground.setBackgroundResource(theme.bgDrawableRes)
+            ivOrnamen1.setImageResource(theme.iconRes)
+            ivOrnamen2.setImageResource(theme.ornamentRes)
+            pbProgress.progressTintList = ColorStateList.valueOf(Color.parseColor(theme.progressColorHex))
 
             val db = FirebaseDatabase.getInstance().reference.child("users").child(userId)
             db.get().addOnSuccessListener { snapshot ->
                 if (!isAdded) return@addOnSuccessListener
-                val highest = (snapshot.child("highestUnlockedLevel").value as? Long)?.toInt() ?: 1
+                val highestInDb = (snapshot.child("highestUnlockedLevel").value as? Long)?.toInt() ?: 1
+                val totalPoint = (snapshot.child("totalPoint").value as? Long)?.toInt() ?: 0
                 val xp = (snapshot.child("xp").value as? Long)?.toInt() ?: 0
-                val targetXP = level * 100
-                var progressPercent = ((xp.toDouble() / targetXP) * 100).toInt()
-                if (level < highest) progressPercent = 100
-                
-                pbProgress.progress = progressPercent
-                tvProgress.text = if (level < highest) "Selesai ✓" else "$progressPercent% tercapai"
-                tvLevel.text = "🏅 Level $level ${if (level < highest) "(Riwayat)" else ""}"
+
+                val levelFromPoint = LevelHelper.calculateUnlockedLevelFromTotalPoint(totalPoint)
+                val effectiveHighest = Math.max(highestInDb, levelFromPoint)
+
+                val isNextLevelUnlocked = UnlockLevelHelper.isLevelUnlocked(level + 1, effectiveHighest, totalPoint)
+                val isCompleted = level < effectiveHighest || isNextLevelUnlocked
+
+                val targetXP = LevelHelper.getRequiredXpForLevel(level)
+                var progressPercent = if (isCompleted) 100 else ((xp.toDouble() / targetXP) * 100).toInt()
+
+                pbProgress.progress = progressPercent.coerceIn(0, 100)
+                tvProgress.text = if (isCompleted) "Selesai ✓" else "$xp / $targetXP XP ($progressPercent%)"
+                tvLevel.text = "🏅 Level $level ${if (isCompleted) "(Riwayat)" else ""}"
             }
         }
     }
 
     private fun tampilkanRekomendasiHarian(view: View) {
         val ctx = context ?: return
-        val card = view.findViewById<View>(R.id.cardRekomendasi)
-        val tvRekomendasi = view.findViewById<TextView>(R.id.tvRekomendasiHariIni)
-        val sharedPref = ctx.getSharedPreferences("RekomendasiHarian", Context.MODE_PRIVATE)
+        val card = view.findViewById<View>(R.id.cardRekomendasi) ?: return
+        val tvRekomendasi = view.findViewById<TextView>(R.id.tvRekomendasiHariIni) ?: return
+        val userId = auth.currentUser?.uid ?: "guest"
+        val sharedPref = ctx.getSharedPreferences("RekomendasiHarian_$userId", Context.MODE_PRIVATE)
         val today = SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date())
+        val userBonusPref = ctx.getSharedPreferences("BONUS_PROGRESS_$userId", Context.MODE_PRIVATE)
         
         val dbBonus = FirebaseDatabase.getInstance().reference.child("bonus_tantangan")
         dbBonus.addListenerForSingleValueEvent(object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 if (!isAdded) return
+
+                if (!snapshot.exists() || snapshot.childrenCount == 0L) {
+                    com.faiz.bumiloka.data.BonusChallengeDataSeeder.seedAllBonusChallenges { _, _ ->
+                        if (isAdded) tampilkanRekomendasiHarian(view)
+                    }
+                    return
+                }
+
                 val listBonus = mutableListOf<BonusChallengeModel>()
                 for (child in snapshot.children) {
                     try {
@@ -230,16 +242,49 @@ class HomeFragment : Fragment() {
                     } catch (e: Exception) { Log.e("Home", "Error parse bonus: ${e.message}") }
                 }
 
-                if (listBonus.isNotEmpty()) {
-                    val savedId = sharedPref.getString("bonus_id", "")
+                // 1. Prioritaskan tantangan yang sedang berjalan (progres > 0 tapi < targetDays) 
+                //    DAN belum divalidasi hari ini.
+                var terpilih = listBonus.find { b ->
+                    b.aktif && userBonusPref.getInt("done_${b.id}", 0) > 0 && 
+                    userBonusPref.getInt("done_${b.id}", 0) < b.targetDays &&
+                    userBonusPref.getString("last_date_${b.id}", "") != today
+                }
+
+                // 2. Jika tidak ada yang sedang berjalan ATAU sudah dikerjakan hari ini,
+                //    cek apakah ada tantangan baru yang diset HARI INI dan belum dikerjakan
+                if (terpilih == null) {
                     val savedDate = sharedPref.getString("tanggal", "")
-                    
-                    val terpilih = if (savedDate == today && savedId != null) {
-                        listBonus.find { it.id == savedId } ?: listBonus.random()
-                    } else {
-                        listBonus.random()
+                    val savedId = sharedPref.getString("bonus_id", "")
+                    if (savedDate == today && !savedId.isNullOrEmpty()) {
+                        val previouslySelected = listBonus.find { it.id == savedId }
+                        if (previouslySelected != null && previouslySelected.aktif) {
+                            val lastDateDone = userBonusPref.getString("last_date_${previouslySelected.id}", "")
+                            val doneCount = userBonusPref.getInt("done_${previouslySelected.id}", 0)
+                            if (lastDateDone != today && doneCount < previouslySelected.targetDays) {
+                                terpilih = previouslySelected
+                            }
+                        }
                     }
-                    
+                }
+
+                // 3. Jika masih null (artinya memang belum ada set untuk hari ini, atau pilihan hari ini sudah dikerjakan)
+                //    dan KITA BELUM MEMILIH tantangan lain untuk HARI INI:
+                val savedDateForChecking = sharedPref.getString("tanggal", "")
+                if (terpilih == null && savedDateForChecking != today) {
+                    // Cari tantangan baru secara acak dari availableList
+                    val availableList = listBonus.filter { b ->
+                        if (!b.aktif) return@filter false
+                        if (b.type == "QUIZ" && b.badgeId.isNotEmpty() && BadgeHelper.punyaBadge(ctx, b.badgeId)) return@filter false
+                        val doneCount = userBonusPref.getInt("done_${b.id}", 0)
+                        val lastDate = userBonusPref.getString("last_date_${b.id}", "")
+                        if (doneCount >= b.targetDays || lastDate == today) return@filter false
+                        true
+                    }
+                    terpilih = if (availableList.isNotEmpty()) availableList.random() else null
+                }
+
+                if (terpilih != null) {
+                    card.visibility = View.VISIBLE
                     sharedPref.edit()
                         .putString("tanggal", today)
                         .putString("bonus_id", terpilih.id)
@@ -266,11 +311,12 @@ class HomeFragment : Fragment() {
                             .commit()
                     }
                 } else {
-                    tvRekomendasi.text = "Ayo jaga bumi hari ini!"
+                    // Sembunyikan kartu rekomendasi jika tidak ada tantangan yang tersedia/belum dikerjakan hari ini
+                    card.visibility = View.GONE
                 }
             }
             override fun onCancelled(error: DatabaseError) {
-                if (isAdded) tvRekomendasi.text = "🌱 Mari beraksi untuk bumi!"
+                if (isAdded) card.visibility = View.GONE
             }
         })
     }
